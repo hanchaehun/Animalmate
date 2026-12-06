@@ -17,6 +17,7 @@
 | 이메일 | **Gmail SMTP(공용 계정 앱 비밀번호)** | 가입코드·알림·핸드오프. **Supabase Auth 커스텀 SMTP + 앱 알림 공용**. 무료 Gmail ~500통/일 한도(300명 규모 감내, 학기초 버스트만 유의) |
 | 모니터링 | UptimeRobot Free(5분 핑) + Sentry Free | 가동 감시 + keep-alive 겸용. 알림 = 공용 메일 |
 | 백업 | GitHub Actions 주 1회 pg_dump | 무료 티어는 자동 백업 없음 → 자체 백업 |
+| 공개 화면 3D | three.js (WebGL) | 모집 공고 히어로의 젤리 마크. MIT·무료. 동적 import 로 첫 화면 뒤에 받는다. WebGPU 계열(`shaders` 등)은 지원 기기가 좁아 쓰지 않는다 |
 
 고정비 총액: 도메인 연 ~2만원 + LLM 크레딧 월 수천 원. 그 외 전부 무료 티어.
 

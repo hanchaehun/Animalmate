@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { Icon } from './icon';
 import { CAFE_VOLUNTEER_BOARD, isMobileUserAgent } from '@/boards/cafe-url';
@@ -38,17 +38,39 @@ const photoLinks = (mobile: boolean) => [
   { href: INSTAGRAM_URL, label: '행사 기록', hint: '인스타그램' },
 ];
 
+// whitespace-nowrap: 320px 폰에서 "활동 사진"이 두 줄로 접혔다. 좁은 화면은 좌우 여백을 줄여 한 줄에 넣는다.
 const linkBase =
-  'flex min-h-tap items-center gap-1 rounded-xl px-2.5 py-2 text-[13px] font-bold tracking-wide no-underline transition-colors hover:bg-cream-100 hover:text-ink-900 hover:no-underline sm:px-3 sm:text-sm';
+  'flex min-h-tap items-center gap-1 whitespace-nowrap rounded-xl px-2 py-2 text-[13px] font-bold tracking-wide no-underline transition-colors hover:bg-cream-100 hover:text-ink-900 hover:no-underline min-[380px]:px-2.5 sm:px-3 sm:text-sm';
 // 현재 화면은 색을 채우지 않고 밑줄로 표시한다 — 알약 배경을 깔면 세 칸 중 하나만 도드라져
 // 나머지가 비활성처럼 보인다(콘솔 내비에서 같은 이유로 테두리 방식을 쓴다).
 const linkIdle = `${linkBase} text-ink-700`;
 const linkActive = `${linkBase} text-ink-900 underline decoration-coral-500 decoration-2 underline-offset-[6px]`;
 
-export function PublicNav() {
-  const pathname = usePathname();
-  const [openPhotos, setOpenPhotos] = useState(false);
-  const photosRef = useRef<HTMLDivElement>(null);
+/**
+ * "활동 사진" 드롭다운(봉사 기록 = 카페, 행사 기록 = 인스타). 상단 메뉴, 모집 공고 바닥글, 모집 공고의
+ * "우리가 하는 일" 아래 "더 자세히 보기"가 함께 쓴다 — 링크가 한 곳에서 바뀌게.
+ *
+ * @param up 메뉴를 **위로** 펼친다 — 페이지 맨 아래(바닥글)에서 아래로 펼치면 화면 밖으로 나간다.
+ * @param center 메뉴를 버튼 가운데 아래에 둔다(가운데 정렬된 버튼 밑). 기본은 오른쪽 끝 맞춤.
+ * @param buttonClassName 버튼 모양. 기본은 상단 메뉴의 다른 링크와 같다.
+ * @param label 버튼 글자. 기본 "활동 사진". 펼친 항목 이름은 어디서나 "봉사 기록·행사 기록"으로 같다.
+ * @param icon 버튼 글자 앞에 붙일 것(아이콘 등).
+ */
+export function PhotosMenu({
+  up = false,
+  center = false,
+  buttonClassName = linkIdle,
+  label = '활동 사진',
+  icon,
+}: {
+  up?: boolean;
+  center?: boolean;
+  buttonClassName?: string;
+  label?: string;
+  icon?: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
   /**
    * 기기 판정은 **그리고 나서** 한다. 서버에는 navigator 가 없으니 첫 렌더는 무조건 PC 주소이고,
    * 브라우저에서 한 번 더 그리며 휴대폰이면 모바일 주소로 바꾼다. 처음부터 판정하려 들면
@@ -63,12 +85,12 @@ export function PublicNav() {
   // 바깥을 누르거나 Esc 를 누르면 닫는다. 드롭다운을 열어 둔 채로 페이지를 스크롤하면
   // 메뉴만 화면에 떠 있어 무엇에 딸린 메뉴인지 알 수 없다.
   useEffect(() => {
-    if (!openPhotos) return;
+    if (!open) return;
     const onDown = (e: MouseEvent) => {
-      if (!photosRef.current?.contains(e.target as Node)) setOpenPhotos(false);
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpenPhotos(false);
+      if (e.key === 'Escape') setOpen(false);
     };
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
@@ -76,15 +98,75 @@ export function PublicNav() {
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('keydown', onKey);
     };
-  }, [openPhotos]);
+  }, [open]);
+
+  // 위로 펼칠 때는 화살표도 반대로 — 열면 아래를 본다.
+  const turned = up ? !open : open;
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-haspopup="menu"
+        onClick={() => setOpen((v) => !v)}
+        className={buttonClassName}
+      >
+        {icon}
+        {label}
+        <Icon name="chevronDown" size={14} className={`transition-transform ${turned ? 'rotate-180' : ''}`} />
+      </button>
+
+      {open ? (
+        <div
+          role="menu"
+          className={`absolute z-50 w-52 overflow-hidden rounded-2xl border border-cream-200 bg-white p-1.5 text-left shadow-raised ${
+            up ? 'bottom-full mb-1' : 'top-full mt-1'
+          } ${center ? 'left-1/2 -translate-x-1/2' : 'right-0'}`}
+        >
+          {photoLinks(mobile).map((l) => (
+            <a
+              key={l.label}
+              role="menuitem"
+              href={l.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setOpen(false)}
+              className="flex min-h-tap items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 no-underline transition-colors hover:bg-cream-100 hover:text-ink-900 hover:no-underline"
+            >
+              <span>
+                {l.label}
+                <span className="ml-1.5 text-[12px] font-medium text-ink-400">{l.hint}</span>
+              </span>
+              <Icon name="external" size={14} className="text-ink-400" />
+            </a>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * @param wide 모집 공고(랜딩)처럼 본문이 넓은 화면. 로고·메뉴 폭을 본문(max-w-6xl)에 맞춘다 —
+ *   좁은 내비를 넓은 본문 위에 얹으면 로고가 본문 왼쪽 끝보다 한참 안쪽에 떠 보인다.
+ * @param sticky 스크롤해도 화면 위에 붙어 있을지. 모집 공고(랜딩)는 false — 내리면 사라지고, 같은 메뉴를 바닥글에 둔다.
+ */
+export function PublicNav({ wide = false, sticky = true }: { wide?: boolean; sticky?: boolean } = {}) {
+  const pathname = usePathname();
 
   return (
     <nav
       aria-label="동아리 소개"
-      className="sticky top-0 z-40 border-b border-cream-200 bg-cream-25/90 backdrop-blur"
+      className={`z-40 border-b border-cream-200 ${
+        sticky ? 'sticky top-0 bg-cream-25/90 backdrop-blur' : 'relative bg-cream-25'
+      }`}
     >
-      {/* 폭·좌우 여백을 아래 본문(max-w-2xl px-4)과 맞춘다 — 어긋나면 로고가 본문 밖으로 튀어나온다. */}
-      <div className="mx-auto flex h-14 max-w-2xl items-center justify-between gap-2 px-4 sm:h-16">
+      {/* 폭·좌우 여백을 아래 본문과 맞춘다 — 어긋나면 로고가 본문 밖으로 튀어나온다. */}
+      <div
+        className={`mx-auto flex h-14 items-center justify-between gap-2 px-4 sm:h-16 ${
+          wide ? 'max-w-6xl sm:px-6' : 'max-w-2xl'
+        }`}
+      >
         <a
           href={PUBLIC_HOME}
           className="flex min-h-tap shrink-0 items-center gap-2 rounded-xl px-1 no-underline hover:no-underline"
@@ -112,48 +194,7 @@ export function PublicNav() {
               </a>
             );
           })}
-
-          <div ref={photosRef} className="relative">
-            <button
-              type="button"
-              aria-expanded={openPhotos}
-              aria-haspopup="menu"
-              onClick={() => setOpenPhotos((v) => !v)}
-              className={linkIdle}
-            >
-              활동 사진
-              <Icon
-                name="chevronDown"
-                size={14}
-                className={`transition-transform ${openPhotos ? 'rotate-180' : ''}`}
-              />
-            </button>
-
-            {openPhotos ? (
-              <div
-                role="menu"
-                className="absolute right-0 top-full z-50 mt-1 w-52 overflow-hidden rounded-2xl border border-cream-200 bg-white p-1.5 shadow-raised"
-              >
-                {photoLinks(mobile).map((l) => (
-                  <a
-                    key={l.label}
-                    role="menuitem"
-                    href={l.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => setOpenPhotos(false)}
-                    className="flex min-h-tap items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 no-underline transition-colors hover:bg-cream-100 hover:text-ink-900 hover:no-underline"
-                  >
-                    <span>
-                      {l.label}
-                      <span className="ml-1.5 text-[12px] font-medium text-ink-400">{l.hint}</span>
-                    </span>
-                    <Icon name="external" size={14} className="text-ink-400" />
-                  </a>
-                ))}
-              </div>
-            ) : null}
-          </div>
+          <PhotosMenu />
         </div>
       </div>
     </nav>

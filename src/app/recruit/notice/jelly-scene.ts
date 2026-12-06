@@ -40,11 +40,11 @@ import type { JellyOutlines } from './jelly-mesh';
 /** jelly-outlines.json 의 도형 순서(파이썬 ORDER)와 같다. */
 const LOOKS = [
   // 토끼(뒤) · 고양이(앞) · 강아지(가운데). 앞뒤 거리는 윤곽 파일에 들어 있다.
-  // color = 몸통, deep = 가장자리(원본 젤리 그림의 원색). 셋 다 반투명이라 겹치는 곳에서 뒤 젤리가 비친다
+  // color = 몸통, deep = 가장자리(원본 젤리 그림의 원색보다 한 톤 깊게). 셋 다 반투명이라 겹치는 곳에서 뒤 젤리가 비친다
   // — 반투명한 것끼리는 뒤→앞 순서로 그려진다.
-  { color: '#4673F5', deep: '#1E3CC2', phase: 0.0 },
-  { color: '#F5473C', deep: '#C41D22', phase: 2.1 },
-  { color: '#FFA238', deep: '#EE6A12', phase: 4.2 },
+  { color: '#3D69F0', deep: '#1A35B5', phase: 0.0 },
+  { color: '#F23B30', deep: '#B9181E', phase: 2.1 },
+  { color: '#FF972A', deep: '#E5600C', phase: 4.2 },
 ] as const;
 
 /** 광택이 오는 쪽(카메라 기준 — 젤리가 기울면 광택이 표면을 따라 미끄러진다). */
@@ -56,6 +56,9 @@ const LIGHT_DIR = new Vector3(-0.45, 0.75, 0.55).normalize();
  * 부풀린 크기가 원래 실루엣(정지 그림)과 겹친다(build-jelly-mesh.py BEVEL).
  */
 const EXTRUDE = { depth: 0.06, bevelThickness: 0.12, bevelSegments: 14 } as const;
+
+/** 세 젤리 사이를 띄우는 배율 — 각 젤리의 중심을 구도 한가운데에서 이만큼 바깥으로 민다(크기는 그대로). */
+const SPREAD = 1.15;
 
 const CAMERA_Z = 7;
 const FOV = 26;
@@ -175,7 +178,7 @@ const JELLY_FRAGMENT = /* glsl */ `
     // 빛이 오는 쪽 테두리에 가는 흰 윤광 — 유리 가장자리가 반짝이는 느낌.
     float sheen = smoothstep(0.55, 0.95, edge) * smoothstep(-0.1, 0.6, dot(n, uLight));
     col = mix(col, vec3(1.0), sheen * 0.45);
-    float alpha = mix(0.82, 0.97, edge); // 가운데가 너무 비치면 색이 물 빠져 보인다.
+    float alpha = mix(0.88, 0.98, edge); // 가운데가 너무 비치면 색이 물 빠져 보인다.
 
     gl_FragColor = vec4(col, alpha);
     #include <colorspace_fragment>
@@ -258,7 +261,7 @@ export function createJellyScene(opts: JellySceneOptions): JellyScene {
     }
     nor.needsUpdate = true;
     geometry.computeBoundingBox();
-    const center: [number, number, number] = [cx, cy, outline.z];
+    const center: [number, number, number] = [cx * SPREAD, cy * SPREAD, outline.z];
     const box = geometry.boundingBox;
     const material = new ShaderMaterial({
       uniforms: {

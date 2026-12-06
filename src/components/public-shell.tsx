@@ -32,12 +32,14 @@ export function PublicShell({
           {/* 로고가 아니라 그림을 쓴다 — 바로 위 내비에 이미 로고가 있어서, 여기 또 얹으면
               같은 것이 두 번 나온 것처럼 보인다(2026-08-28 사용자 지적).
               `alt` 는 비운다: 장식이고, 이 화면의 이름은 내비와 바로 아래 제목이 이미 말한다. */}
+          {/* 마우스가 닿지 않게 한다 — 이미지 위에 버튼을 띄우는 브라우저 확장이 장식 그림 위에도 떴다(모집 공고와 같은 이유). */}
           <img
             src="/mark.webp"
             alt=""
             width={640}
             height={399}
-            className="mx-auto w-40 sm:w-52"
+            draggable={false}
+            className="pointer-events-none mx-auto w-40 select-none sm:w-52"
           />
           <h1 className="text-balance text-[26px] font-bold tracking-tight text-ink-900 sm:text-[32px]">
             {title}

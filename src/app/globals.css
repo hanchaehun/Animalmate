@@ -28,6 +28,6 @@
 }
 
 /* 스크롤 리빌은 CSS 가 아니라 IntersectionObserver 로 한다 —
- * 이유는 src/app/about/activity-photos.tsx 상단 주석 참고(`animation-timeline: view()` 는
+ * 이유는 src/app/recruit/notice/reveal.tsx 상단 주석 참고(`animation-timeline: view()` 는
  * 지원 여부와 움직임 줄이기 설정이라는 조용한 스위치 두 개에 걸려 아무 일도 안 일어난다). */
 

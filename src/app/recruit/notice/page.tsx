@@ -10,6 +10,7 @@ import { ApplyButton } from './apply-button';
 import { FillText } from './fill-text';
 import { JellyStage } from './jelly-stage';
 import { Reveal } from './reveal';
+import { ScrollHint } from './scroll-hint';
 
 export const dynamic = 'force-dynamic';
 
@@ -67,6 +68,7 @@ export default async function PublicRecruitNoticePage() {
       <PublicNav wide sticky={false} />
 
       <Hero notice={notice} />
+      <ScrollHint targetId="intro" />
       <Intro />
       <Activities />
       {notice ? (
@@ -165,6 +167,7 @@ function Intro() {
   const sky = '#AAC3EA';
   return (
     <section
+      id="intro"
       style={{
         // 위는 히어로 맨 아래 색(cream-25)에서, 아래는 페이지 바탕(cream-50)으로 이어져야 경계에 단차가 없다.
         backgroundImage: `linear-gradient(180deg, #FCFBF8 0%, ${sky} 18%, ${sky} 88%, #F8F5F0 100%)`,

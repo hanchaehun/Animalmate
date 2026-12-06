@@ -31,3 +31,8 @@
  * 이유는 src/app/recruit/notice/reveal.tsx 상단 주석 참고(`animation-timeline: view()` 는
  * 지원 여부와 움직임 줄이기 설정이라는 조용한 스위치 두 개에 걸려 아무 일도 안 일어난다). */
 
+/* 모집 공고 첫 화면의 아래 화살표(recruit/notice/scroll-hint.tsx)가 아래로 까딱인다. */
+@keyframes scroll-hint {
+  0%, 100% { transform: translateY(-2px); opacity: .7; }
+  50%      { transform: translateY(3px);  opacity: 1; }
+}

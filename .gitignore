@@ -67,6 +67,3 @@ eval/results/
 *recovery-code*
 *.zip
 .qa-shots/
-
-# 젤리 3D 작업용 대용량 모델 파일(합계 ~40MB). 웹에 쓰지 않는다 — 실수로 커밋되지 않게 막아 둔다.
-design/assets/jelly-3d/*.glb

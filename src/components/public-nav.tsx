@@ -39,12 +39,15 @@ const photoLinks = (mobile: boolean) => [
 ];
 
 // whitespace-nowrap: 320px 폰에서 "활동 사진"이 두 줄로 접혔다. 좁은 화면은 좌우 여백을 줄여 한 줄에 넣는다.
+// 마우스를 올렸을 때의 바탕색은 여기 넣지 않는다 — 메뉴 바탕보다 한 단계 진해야 보이는데, 메뉴 바탕이
+// 화면마다 다르다(PublicNav 의 sticky 참고).
 const linkBase =
-  'flex min-h-tap items-center gap-1 whitespace-nowrap rounded-xl px-2 py-2 text-[13px] font-bold tracking-wide no-underline transition-colors hover:bg-cream-100 hover:text-ink-900 hover:no-underline min-[380px]:px-2.5 sm:px-3 sm:text-sm';
+  'flex min-h-tap items-center gap-1 whitespace-nowrap rounded-xl px-2 py-2 text-[13px] font-bold tracking-wide no-underline transition-colors hover:text-ink-900 hover:no-underline min-[380px]:px-2.5 sm:px-3 sm:text-sm';
 // 현재 화면은 색을 채우지 않고 밑줄로 표시한다 — 알약 배경을 깔면 세 칸 중 하나만 도드라져
 // 나머지가 비활성처럼 보인다(콘솔 내비에서 같은 이유로 테두리 방식을 쓴다).
-const linkIdle = `${linkBase} text-ink-700`;
-const linkActive = `${linkBase} text-ink-900 underline decoration-coral-500 decoration-2 underline-offset-[6px]`;
+const linkIdle = (hover: string) => `${linkBase} ${hover} text-ink-700`;
+const linkActive = (hover: string) =>
+  `${linkBase} ${hover} text-ink-900 underline decoration-coral-500 decoration-2 underline-offset-[6px]`;
 
 /**
  * "활동 사진" 드롭다운(봉사 기록 = 카페, 행사 기록 = 인스타). 상단 메뉴, 모집 공고 바닥글, 모집 공고의
@@ -59,7 +62,7 @@ const linkActive = `${linkBase} text-ink-900 underline decoration-coral-500 deco
 export function PhotosMenu({
   up = false,
   center = false,
-  buttonClassName = linkIdle,
+  buttonClassName = linkIdle('hover:bg-cream-100'),
   label = '활동 사진',
   icon,
 }: {
@@ -150,15 +153,18 @@ export function PhotosMenu({
  * @param wide 모집 공고(랜딩)처럼 본문이 넓은 화면. 로고·메뉴 폭을 본문(max-w-6xl)에 맞춘다 —
  *   좁은 내비를 넓은 본문 위에 얹으면 로고가 본문 왼쪽 끝보다 한참 안쪽에 떠 보인다.
  * @param sticky 스크롤해도 화면 위에 붙어 있을지. 모집 공고(랜딩)는 false — 내리면 사라지고, 같은 메뉴를 바닥글에 둔다.
+ *   false 일 때는 바로 아래 히어로의 맨 위 색(cream-100)을 바탕으로 깔고 경계선도 두지 않아 히어로와
+ *   한 면으로 잇는다 — 밝은 띠(cream-25)를 따로 깔면 메뉴만 떨어져 나온 흰 판처럼 보인다.
  */
 export function PublicNav({ wide = false, sticky = true }: { wide?: boolean; sticky?: boolean } = {}) {
   const pathname = usePathname();
+  const hover = sticky ? 'hover:bg-cream-100' : 'hover:bg-cream-200';
 
   return (
     <nav
       aria-label="동아리 소개"
-      className={`z-40 border-b border-cream-200 ${
-        sticky ? 'sticky top-0 bg-cream-25/90 backdrop-blur' : 'relative bg-cream-25'
+      className={`z-40 ${
+        sticky ? 'sticky top-0 border-b border-cream-200 bg-cream-25/90 backdrop-blur' : 'relative bg-cream-100'
       }`}
     >
       {/* 폭·좌우 여백을 아래 본문과 맞춘다 — 어긋나면 로고가 본문 밖으로 튀어나온다. */}
@@ -188,13 +194,13 @@ export function PublicNav({ wide = false, sticky = true }: { wide?: boolean; sti
                 key={l.href}
                 href={l.href}
                 aria-current={active ? 'page' : undefined}
-                className={active ? linkActive : linkIdle}
+                className={active ? linkActive(hover) : linkIdle(hover)}
               >
                 {l.label}
               </a>
             );
           })}
-          <PhotosMenu />
+          <PhotosMenu buttonClassName={linkIdle(hover)} />
         </div>
       </div>
     </nav>

@@ -47,20 +47,15 @@ export function LoginForm() {
 
   return (
     <>
-      {/* 맨 아래 크레딧 위에 서게 한다 — 기본값(10)이면 몸통이 글자를 덮어 안 읽힌다. */}
-      <CursorDog groundMargin={52} />
-      {/* 크레딧을 화면 맨 아래에 붙이려고 두 층으로 나눈다 — 위쪽(flex-1)이 남는 높이를 다 먹고
-          그 안에서 카드를 세로 가운데 두면, 크레딧은 자연히 바닥에 남는다. 내용이 길어져
-          화면을 넘기면 크레딧도 문서 끝으로 따라간다(고정 배치가 아니라 겹치지 않는다). */}
-      <main className="mx-auto flex min-h-screen max-w-md flex-col p-4">
-      <div className="flex flex-1 flex-col justify-center">
+      <CursorDog />
+      <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center p-4">
       <div className="mb-6 flex flex-col items-center text-center">
         <img src="/logo.png" alt="애니멀메이트" className="h-16 w-16 rounded-full" />
         <h1 className="mt-3 text-[22px] font-bold text-ink-900">
           {step === 'choose' ? '애니멀메이트' : '로그인'}
         </h1>
         <p className="mt-1 text-[13px] text-ink-500">
-          {step === 'choose' ? '동아리 회원 전용 서비스예요.' : '이메일로 인증 코드를 받아 로그인해요.'}
+          {step === 'choose' ? '동아리 회원 전용 서비스입니다' : '이메일로 인증 코드를 받아 로그인해요.'}
         </p>
       </div>
       {step === 'choose' ? (
@@ -79,8 +74,6 @@ export function LoginForm() {
           </a>
           <p className="pt-1 text-center text-[13px] leading-relaxed text-ink-500">
             처음이시라면 <b className="text-ink-700">회원가입</b>부터 해주세요.
-            <br />
-            가입하지 않은 이메일로는 로그인할 수 없어요.
           </p>
         </Card>
         {/* 아직 동아리원이 아닌 사람이 갈 곳(모집 공고). **카드 밖·카드 아래**에 둔다
@@ -162,16 +155,6 @@ export function LoginForm() {
         )}
       </Card>
       )}
-      </div>
-      {/* 제작자 크레딧 — 로그인 화면에만 둔다(로그인 뒤 화면은 운영 도구라 자리를 차지할 이유가 없다).
-          여기 이메일은 만든 사람 개인 연락처다 — /privacy 의 CONTACT_EMAIL(동아리 공용, 회장단이
-          바뀌면 같이 바뀜)과는 다른 값이라 하드코딩한다(2026-08-28). */}
-      <p className="pt-6 text-center text-[11px] leading-relaxed text-ink-400">
-        사이트제작 한채훈{' '}
-        <a href="mailto:sweetkid01@naver.com" className="underline underline-offset-2 hover:text-ink-500">
-          sweetkid01@naver.com
-        </a>
-      </p>
       </main>
     </>
   );

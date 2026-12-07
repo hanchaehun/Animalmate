@@ -36,11 +36,11 @@ export function EssayBlock({ label, text, collapsible = false, collapsedHeight =
   const clamped = collapsible && overflowing && !expanded;
 
   return (
-    <div className="rounded-xl border border-cream-200 bg-cream-25 p-4 space-y-2">
+    <div className="space-y-2 rounded-xl border border-ink-200 bg-cream-25 p-4">
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-blue-700">{label}</h3>
+        <h3 className="text-xs font-bold text-blue-700">{label}</h3>
         {content.length > 0 && (
-          <span className="shrink-0 text-[11px] font-medium text-ink-400">{content.length}자</span>
+          <span className="shrink-0 text-[11px] font-medium tabular-nums text-ink-500">{content.length}자</span>
         )}
       </div>
 

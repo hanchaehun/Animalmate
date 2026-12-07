@@ -9,9 +9,10 @@
 // 카드 순서를 역할에 따라 바꾼다(내용을 감추는 것이 아니라 자리를 바꾸는 것이다).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiPost, errorMessage, waitMessage } from '@/lib/api';
-import { Card, Button, SecondaryButton, DangerButton, Banner, Textarea, ErrorText, InfoText } from '@/components/ui';
+import { Card, CardSkeleton, Button, SecondaryButton, DangerButton, Banner, Textarea, ErrorText, InfoText } from '@/components/ui';
 import { Icon } from '@/components/icon';
 import { Modal } from '@/components/modal';
+import { Toast } from '@/components/toast';
 import { instantToKstLocal, kstDateTimeLabel } from '@/lib/kst-date';
 import type { FlashDetail, PlacedSeat, RosterEntry, ThreadView } from '@/flash/flash';
 import { FlashStatusBadge, MySignupBadge, UnreadDot, SeatSummary, dayLabel, SignupCountdown, PlacedTag } from '../shared';
@@ -45,6 +46,8 @@ export function FlashDetailPanel({ id, me }: { id: string; me: string }) {
   const [placing, setPlacing] = useState(false);
   const [placed, setPlaced] = useState(''); // 미리 넣은 직후 안내(대기로 갔는지까지 말해 준다)
   const [note, setNote] = useState('');
+  const [modalError, setModalError] = useState('');
+  const [toast, setToast] = useState('');
   const [openThread, setOpenThread] = useState<string | null>(null);
   const [showCanceled, setShowCanceled] = useState(false);
 
@@ -73,15 +76,27 @@ export function FlashDetailPanel({ id, me }: { id: string; me: string }) {
     void apiPost(`/api/flash/${id}/action`, { action: 'read' });
   }, [flash, id]);
 
-  async function act(action: string, noteText?: string) {
+  async function act(action: string, noteText?: string, insideModal = false) {
     setError('');
+    setModalError('');
     setBusy(true);
     const r = await apiPost(`/api/flash/${id}/action`, { action, note: noteText ?? null });
     setBusy(false);
-    if (!r.ok) return setError(r.data.message ?? errorMessage(r.data.error));
+    if (!r.ok) {
+      const msg = r.data.message ?? errorMessage(r.data.error);
+      if (insideModal) setModalError(msg);
+      else setError(msg);
+      return;
+    }
     setRejecting(false);
     setCanceling(false);
     setNote('');
+    setModalError('');
+    if (action === 'approve') setToast('승인해서 게시판에 올렸어요.');
+    else if (action === 'close') setToast('신청을 마감했어요.');
+    else if (action === 'reopen') setToast('신청을 다시 열었어요.');
+    else if (action === 'reject') setToast('개최 신청을 거절했어요.');
+    else if (action === 'cancel') setToast('번개를 취소했어요.');
     await load();
   }
 
@@ -108,7 +123,11 @@ export function FlashDetailPanel({ id, me }: { id: string; me: string }) {
     return (
       <Card>
         <p className="text-[15px] text-ink-500">없는 번개이거나 볼 수 없는 번개예요.</p>
-        <a href="/flash" className="mt-3 inline-block text-[15px] font-semibold text-blue-700">
+        <a
+          href="/flash"
+          className="mt-2 inline-flex min-h-tap items-center gap-1 rounded-xl text-[15px] font-semibold text-blue-700"
+        >
+          <Icon name="chevronRight" size={15} className="rotate-180" />
           번개 게시판으로
         </a>
       </Card>
@@ -120,9 +139,7 @@ export function FlashDetailPanel({ id, me }: { id: string; me: string }) {
         <ErrorText>{error}</ErrorText>
       </Card>
     ) : (
-      <Card>
-        <p className="text-[15px] text-ink-500">불러오는 중…</p>
-      </Card>
+      <CardSkeleton rows={2} label="번개 불러오는 중" />
     );
   }
 
@@ -233,11 +250,12 @@ export function FlashDetailPanel({ id, me }: { id: string; me: string }) {
 
       {/* 취소한 사람은 접어 둔다. 목록에 섞여 있으면 지금 오는 사람이 몇 명인지 한눈에 안 잡힌다. */}
       {dropped.length > 0 ? (
-        <div className="border-t border-cream-100 pt-2.5">
+        <div className="border-t border-ink-100 pt-2">
           <button
             type="button"
+            aria-expanded={showCanceled}
             onClick={() => setShowCanceled((v) => !v)}
-            className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-500 hover:text-ink-900"
+            className="-ml-1.5 inline-flex min-h-tap items-center gap-1.5 rounded-xl px-1.5 text-[13px] font-semibold text-ink-500 transition-colors hover:bg-cream-50 hover:text-ink-900"
           >
             <Icon name={showCanceled ? 'chevronDown' : 'chevronRight'} size={14} />
             취소된 신청 {dropped.length}건
@@ -265,15 +283,39 @@ export function FlashDetailPanel({ id, me }: { id: string; me: string }) {
     </Card>
   ) : null;
 
+  const openReject = () => {
+    setNote('');
+    setModalError('');
+    setRejecting(true);
+  };
+  const closeReject = () => {
+    setRejecting(false);
+    setNote('');
+    setModalError('');
+  };
+  const openCancel = () => {
+    setNote('');
+    setModalError('');
+    setCanceling(true);
+  };
+  const closeCancel = () => {
+    setCanceling(false);
+    setNote('');
+    setModalError('');
+  };
+
   return (
     <div className="space-y-5">
-      <a href="/flash" className="inline-flex items-center gap-1 text-[13px] font-semibold text-ink-500 no-underline hover:text-ink-900">
+      <a
+        href="/flash"
+        className="-ml-1.5 inline-flex min-h-tap items-center gap-1 rounded-xl px-1.5 text-[13px] font-semibold text-ink-500 no-underline transition-colors hover:text-ink-900 hover:no-underline"
+      >
         <Icon name="chevronRight" size={14} className="rotate-180" />
         번개 게시판
       </a>
 
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-[24px] font-bold text-ink-900">{flash.title}</h1>
+        <h1 className="mr-auto text-[22px] font-bold text-ink-900">{flash.title}</h1>
         <FlashStatusBadge status={flash.status} window={flash.signupWindow} />
         {myActive ? <MySignupBadge status={flash.mine!.status} order={flash.mine!.order} /> : null}
       </div>
@@ -328,14 +370,14 @@ export function FlashDetailPanel({ id, me }: { id: string; me: string }) {
 
       {/* 운영진: 개최 승인·거절 */}
       {flash.canApprove ? (
-        <Card className="space-y-3 border-amber-200 bg-amber-50/40">
+        <Card className="space-y-3 border-amber-300 bg-amber-50/40">
           <strong className="block text-[15px] font-bold text-ink-900">이 개최 신청을 어떻게 할까요?</strong>
           <div className="flex flex-wrap gap-2">
             <Button type="button" onClick={() => act('approve')} disabled={busy}>
               <Icon name="check" size={16} />
               승인하고 게시판에 올리기
             </Button>
-            <DangerButton type="button" onClick={() => setRejecting(true)} disabled={busy}>
+            <DangerButton type="button" onClick={openReject} disabled={busy}>
               거절
             </DangerButton>
           </div>
@@ -362,7 +404,7 @@ export function FlashDetailPanel({ id, me }: { id: string; me: string }) {
             </SecondaryButton>
           ) : null}
           {live ? (
-            <DangerButton type="button" onClick={() => setCanceling(true)} disabled={busy}>
+            <DangerButton type="button" onClick={openCancel} disabled={busy}>
               <Icon name="x" size={15} />
               번개 취소
             </DangerButton>
@@ -392,9 +434,30 @@ export function FlashDetailPanel({ id, me }: { id: string; me: string }) {
       ) : null}
 
       {rejecting ? (
-        <Modal title="개최 신청 거절" onClose={() => setRejecting(false)}>
+        <Modal
+          title="개최 신청 거절"
+          onClose={closeReject}
+          footer={
+            <div className="space-y-2">
+              <ErrorText>{modalError}</ErrorText>
+              <div className="flex gap-2">
+                <SecondaryButton type="button" onClick={closeReject} disabled={busy} className="flex-1">
+                  그만두기
+                </SecondaryButton>
+                <Button
+                  type="button"
+                  onClick={() => act('reject', note, true)}
+                  disabled={busy || !note.trim()}
+                  className="flex-[2] !bg-coral-500 hover:!bg-coral-600 active:!bg-coral-700"
+                >
+                  {busy ? '처리 중…' : '거절하기'}
+                </Button>
+              </div>
+            </div>
+          }
+        >
           <div className="space-y-3">
-            <InfoText>사유는 신청한 사람에게 그대로 보입니다. 고쳐서 다시 낼 수 있게 적어 주세요.</InfoText>
+            <InfoText>사유는 신청한 사람에게 그대로 보여요. 고쳐서 다시 낼 수 있게 적어 주세요.</InfoText>
             <Textarea
               rows={3}
               value={note}
@@ -403,40 +466,51 @@ export function FlashDetailPanel({ id, me }: { id: string; me: string }) {
               placeholder="예: 그날 정기 봉사가 있어요. 다른 날로 잡아 주세요."
               aria-label="거절 사유"
             />
-            <div className="flex justify-end gap-2">
-              <SecondaryButton type="button" onClick={() => setRejecting(false)} disabled={busy}>
-                그만두기
-              </SecondaryButton>
-              <Button type="button" onClick={() => act('reject', note)} disabled={busy || !note.trim()}>
-                거절하기
-              </Button>
-            </div>
+            {note.length > 400 ? (
+              <p className="text-right text-[12px] tabular-nums text-ink-500">{note.length} / 500</p>
+            ) : null}
           </div>
         </Modal>
       ) : null}
 
       {canceling ? (
-        <Modal title="번개 취소" onClose={() => setCanceling(false)}>
+        <Modal
+          title="번개 취소"
+          onClose={closeCancel}
+          footer={
+            <div className="space-y-2">
+              <ErrorText>{modalError}</ErrorText>
+              <div className="flex gap-2">
+                <SecondaryButton type="button" onClick={closeCancel} disabled={busy} className="flex-1">
+                  그만두기
+                </SecondaryButton>
+                <Button
+                  type="button"
+                  onClick={() => act('cancel', note, true)}
+                  disabled={busy}
+                  className="flex-[2] !bg-coral-500 hover:!bg-coral-600 active:!bg-coral-700"
+                >
+                  {busy ? '처리 중…' : '번개 취소하기'}
+                </Button>
+              </div>
+            </div>
+          }
+        >
           <div className="space-y-3">
             <InfoText>
-              신청한 사람들에게 취소로 표시됩니다. 왜 취소하는지 적어 두면 알림이 따로 가지 않아도 사정을 알 수 있어요.
+              신청한 사람들에게 취소로 표시돼요. 왜 취소하는지 적어 두면 알림이 따로 가지 않아도 사정을 알 수 있어요.
             </InfoText>
             <Textarea
               rows={3}
               value={note}
               onChange={(e) => setNote(e.target.value)}
               maxLength={500}
-              placeholder="예: 비 예보가 있어 다음 주로 미룹니다."
+              placeholder="예: 비 예보가 있어 다음 주로 미뤄요."
               aria-label="취소 사유"
             />
-            <div className="flex justify-end gap-2">
-              <SecondaryButton type="button" onClick={() => setCanceling(false)} disabled={busy}>
-                그만두기
-              </SecondaryButton>
-              <Button type="button" onClick={() => act('cancel', note)} disabled={busy}>
-                번개 취소하기
-              </Button>
-            </div>
+            {note.length > 400 ? (
+              <p className="text-right text-[12px] tabular-nums text-ink-500">{note.length} / 500</p>
+            ) : null}
           </div>
         </Modal>
       ) : null}
@@ -450,6 +524,7 @@ export function FlashDetailPanel({ id, me }: { id: string; me: string }) {
           onPlaced={(seats) => {
             setPlacing(false);
             setPlaced(describePlaced(seats));
+            setToast('명단에 넣었어요.');
             void load();
           }}
         />
@@ -462,10 +537,12 @@ export function FlashDetailPanel({ id, me }: { id: string; me: string }) {
           onClose={() => setNotice(false)}
           onSent={() => {
             setNotice(false);
+            setToast(`${alive.length}명에게 안내를 보냈어요.`);
             void load();
           }}
         />
       ) : null}
+      <Toast text={toast} onDone={() => setToast('')} />
     </div>
   );
 }
@@ -479,20 +556,24 @@ function RosterList({ roster, me }: { roster: RosterEntry[]; me: string }) {
         if (rows.length === 0) return null;
         return (
           <div key={group} className="space-y-1.5">
-            <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-400">
+            <p className="text-[12px] font-semibold text-ink-500">
               {group === 'confirmed' ? `확정 ${rows.length}명` : `대기 ${rows.length}명`}
             </p>
             <ol className="space-y-1.5">
               {rows.map((r) => (
                 <li key={r.userId} className="flex items-center gap-2 text-[14px]">
                   <span
-                    className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded-full px-1.5 text-[12px] font-bold ${
+                    className={`inline-flex h-6 min-w-[24px] items-center justify-center rounded-full px-1.5 text-[12px] font-bold tabular-nums ${
                       group === 'confirmed' ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-700'
                     }`}
                   >
                     {r.order}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-ink-900">
+                  <span
+                    className={`min-w-0 flex-1 truncate ${
+                      r.userId === me ? 'font-semibold text-blue-700' : 'text-ink-900'
+                    }`}
+                  >
                     {r.name}
                     {r.userId === me ? ' (나)' : ''}
                   </span>
@@ -543,8 +624,13 @@ function ThreadRow({
   const last = t.messages[t.messages.length - 1];
 
   return (
-    <li className="py-2.5 first:pt-0 last:pb-0">
-      <button type="button" onClick={onToggle} className="flex w-full items-center gap-2 text-left">
+    <li className="py-1.5 first:pt-0 last:pb-0">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onToggle}
+        className="-mx-2 flex min-h-tap w-[calc(100%+1rem)] items-center gap-2 rounded-xl px-2 py-2 text-left transition-colors hover:bg-cream-50"
+      >
         {seat}
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
@@ -560,11 +646,11 @@ function ThreadRow({
               {last.body}
             </span>
           ) : !open && t.placed ? (
-            <span className="block truncate text-[13px] text-ink-400">내가 넣은 자리 · 오간 말 없음</span>
+            <span className="block truncate text-[13px] text-ink-500">내가 넣은 자리 · 오간 말 없음</span>
           ) : null}
         </span>
         {t.status === 'canceled' ? (
-          <span className="shrink-0 rounded-full bg-ink-100 px-2.5 py-1 text-xs font-semibold text-ink-500">
+          <span className="shrink-0 rounded-full bg-ink-100 px-2.5 py-1 text-xs font-semibold text-ink-700">
             {t.canceledByHost ? '내보냄' : '본인 취소'}
           </span>
         ) : (
@@ -573,7 +659,7 @@ function ThreadRow({
           </span>
         )}
         <UnreadDot count={t.unread} />
-        <Icon name={open ? 'chevronDown' : 'chevronRight'} size={16} className="shrink-0 text-ink-300" />
+        <Icon name={open ? 'chevronDown' : 'chevronRight'} size={16} className="shrink-0 text-ink-400" />
       </button>
       {open ? (
         <div className="mt-3 space-y-3">

@@ -1,6 +1,6 @@
 'use client';
 
-import { Field, Input } from '@/components/ui';
+import { Field, Input, Textarea } from '@/components/ui';
 import {
   ALWAYS_ON_FIELDS,
   FIELD_KEYS,
@@ -45,8 +45,7 @@ const OPTION_LISTS: { key: keyof ApplyFormConfig; title: string; hint: string }[
   { key: 'essayValuesTopics', title: '가치관 문항 주제 목록', hint: '지원자가 이 중 하나를 골라 답합니다.' },
 ];
 
-const taCls =
-  'w-full rounded-xl border-[1.5px] border-ink-200 bg-white p-3 text-[13px] font-sans leading-relaxed text-ink-900 outline-none focus:border-blue-500';
+const taCls = 'text-[13px]';
 
 export function ApplyFormEditor({
   value,
@@ -84,12 +83,16 @@ export function ApplyFormEditor({
               className={`rounded-xl border p-3.5 ${off ? 'border-ink-100 bg-cream-25' : 'border-ink-200 bg-white'}`}
             >
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold uppercase tracking-wide text-ink-400">
+                <span className="text-xs font-bold text-ink-500">
                   {FIELD_TITLES[k]}
-                  {off && <span className="ml-2 normal-case text-coral-600">지원서에서 빠짐</span>}
+                  {off && <span className="ml-2 text-coral-600">지원서에서 빠짐</span>}
                 </span>
                 <div className="flex items-center gap-3">
-                  <label className="flex cursor-pointer items-center gap-1.5 text-[13px] font-semibold text-ink-700">
+                  <label
+                    className={`flex min-h-tap items-center gap-1.5 text-[13px] font-semibold text-ink-700 ${
+                      locked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+                    }`}
+                  >
                     <input
                       type="checkbox"
                       className="h-4 w-4 accent-primary"
@@ -99,7 +102,11 @@ export function ApplyFormEditor({
                     />
                     사용
                   </label>
-                  <label className="flex cursor-pointer items-center gap-1.5 text-[13px] font-semibold text-ink-700">
+                  <label
+                    className={`flex min-h-tap items-center gap-1.5 text-[13px] font-semibold text-ink-700 ${
+                      locked || !field.enabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+                    }`}
+                  >
                     <input
                       type="checkbox"
                       className="h-4 w-4 accent-primary"
@@ -116,6 +123,7 @@ export function ApplyFormEditor({
                 <Input
                   uiSize="sm"
                   type="text"
+                  aria-label={`${FIELD_TITLES[k]} 문항 제목`}
                   placeholder="문항 제목"
                   value={field.label}
                   onChange={(e) => setField(k, { label: e.target.value })}
@@ -125,11 +133,13 @@ export function ApplyFormEditor({
                 />
                 {blankLabel && (
                   <p className="text-[12px] font-semibold text-coral-600">
-                    제목이 비어 있어 지원서에 나오지 않습니다. 제목을 넣거나 &lsquo;사용&rsquo;을 꺼 주세요.
+                    제목이 비어 있어 지원서에 나오지 않아요. 제목을 넣거나 &lsquo;사용&rsquo;을 꺼 주세요.
                   </p>
                 )}
-                <textarea
-                  className={`${taCls} h-16`}
+                <Textarea
+                  rows={2}
+                  aria-label={`${FIELD_TITLES[k]} 안내 문구`}
+                  className={taCls}
                   placeholder="안내 문구 (선택, 줄바꿈 가능)"
                   value={field.description}
                   onChange={(e) => setField(k, { description: e.target.value })}
@@ -149,8 +159,9 @@ export function ApplyFormEditor({
             label="희망 팀 선택지 (줄바꿈으로 구분)"
             hint="1팀, 2팀처럼 팀 이름만 적습니다. 여기 적은 문구가 심사 화면의 팀 이름이 됩니다."
           >
-            <textarea
-              className={`${taCls} h-28`}
+            <Textarea
+              rows={4}
+              className={taCls}
               placeholder={'1팀\n2팀\n3팀'}
               value={listToLines(value.wishTeamOptions)}
               onChange={(e) => setList('wishTeamOptions', e.target.value)}
@@ -158,10 +169,11 @@ export function ApplyFormEditor({
           </Field>
           <Field
             label="팀 설명"
-            hint="봉사 지역·집결지를 적으면 지원서의 희망 팀 문항 위에 그대로 보입니다. 비워 두면 나오지 않습니다."
+            hint="봉사 지역·집결지를 적으면 지원서의 희망 팀 문항 위에 그대로 보여요. 비워 두면 나오지 않아요."
           >
-            <textarea
-              className={`${taCls} h-28`}
+            <Textarea
+              rows={4}
+              className={taCls}
               placeholder={'1팀 — 강남 (집결지: 강남역)\n2팀 — 성북 (집결지: 성신여대입구역)'}
               value={value.teamDescription}
               onChange={(e) => onChange({ ...value, teamDescription: e.target.value })}
@@ -176,8 +188,9 @@ export function ApplyFormEditor({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {OPTION_LISTS.map(({ key, title, hint }) => (
             <Field key={String(key)} label={title} hint={hint || undefined}>
-              <textarea
-                className={`${taCls} h-28`}
+              <Textarea
+                rows={4}
+                className={taCls}
                 value={listToLines(value[key] as string[])}
                 onChange={(e) => setList(key, e.target.value)}
               />

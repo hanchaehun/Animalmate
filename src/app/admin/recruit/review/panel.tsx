@@ -28,10 +28,12 @@ import { formatPhone } from '@/lib/phone';
 import { RecruitNav } from '@/components/recruit-nav';
 import {
   Card,
+  EmptyState,
   SecondaryButton,
   Select,
   StatusMessage,
   TableCards,
+  TableSkeleton,
   TeamOptions,
   ToolbarSelect,
 } from '@/components/ui';
@@ -66,7 +68,7 @@ const MARK_STYLE: Record<ReviewMark, { row: string; card: string; on: string; of
   move: {
     row: 'bg-amber-50/60',
     card: 'border-amber-300 bg-amber-50/60',
-    on: 'border-amber-300 bg-amber-100 text-amber-800',
+    on: 'border-amber-300 bg-amber-100 text-amber-700',
     off: 'border-ink-200 bg-white text-ink-500 hover:border-amber-300 hover:text-amber-700',
   },
 };
@@ -104,7 +106,7 @@ function ScorerCount({ count }: { count: number }) {
   const off = isInterviewScorerCountOff(count);
   return (
     <span
-      className={`text-[11px] font-semibold ${off ? 'text-error-700' : 'text-ink-400'}`}
+      className={`text-[11px] font-semibold tabular-nums ${off ? 'text-error-700' : 'text-ink-500'}`}
       title={off ? `면접관 ${INTERVIEW_SCORER_TARGET}명 기준과 다릅니다` : undefined}
     >
       {count}명
@@ -115,10 +117,10 @@ function ScorerCount({ count }: { count: number }) {
 /** 점수 한 칸. 미채점은 숫자 자리를 비우지 않고 그렇게 적는다 — 0점으로 읽히면 안 된다. */
 function ScoreCell({ avg, scorerCount }: { avg: string | null; scorerCount: number }) {
   if (avg === null) {
-    return <span className="text-ink-400">미채점</span>;
+    return <span className="text-ink-500">미채점</span>;
   }
   return (
-    <span className="inline-flex items-baseline gap-1.5">
+    <span className="inline-flex items-baseline gap-1.5 tabular-nums">
       <span className="text-sm font-bold text-blue-700">{avg}점</span>
       <ScorerCount count={scorerCount} />
     </span>
@@ -137,14 +139,14 @@ function ScoreCell({ avg, scorerCount }: { avg: string | null; scorerCount: numb
 function InterviewScoreRow({ avg, scorerCount }: { avg: string | null; scorerCount: number }) {
   if (avg === null) {
     return (
-      <p className="mt-2.5 flex items-baseline gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] font-semibold text-amber-800">
+      <p className="mt-2.5 flex items-baseline gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] font-semibold text-amber-700">
         면접 미채점
       </p>
     );
   }
   return (
-    <p className="mt-2.5 flex items-baseline gap-2 rounded-xl border border-blue-200 bg-blue-50/60 px-3 py-2">
-      <span className="text-[11px] font-semibold text-ink-400">면접 점수</span>
+    <p className="mt-2.5 flex items-baseline gap-2 rounded-xl border border-blue-200 bg-blue-50/60 px-3 py-2 tabular-nums">
+      <span className="text-[11px] font-semibold text-ink-500">면접 점수</span>
       <span className="text-[22px] font-bold leading-tight text-blue-700">{avg}</span>
       <ScorerCount count={scorerCount} />
     </p>
@@ -163,7 +165,7 @@ function WishTeams({ first, second }: { first?: string | null; second?: string |
   return (
     <span className="block min-w-0">
       <span className="block truncate text-[13px] font-semibold text-ink-900">{value(first)}</span>
-      <span className="block truncate text-[11px] text-ink-400">2지망 {value(second)}</span>
+      <span className="block truncate text-[11px] text-ink-500">2지망 {value(second)}</span>
     </span>
   );
 }
@@ -337,9 +339,9 @@ function ScoreRecord({
   emptyComment: string;
 }) {
   return (
-    <div className="rounded-xl border border-cream-200 bg-white p-3 shadow-card">
+    <div className="rounded-xl border border-ink-200 bg-white p-3 shadow-card">
       <div className="flex items-baseline gap-2">
-        <span className="text-sm font-bold text-blue-700">{parseFloat(score).toFixed(1)}점</span>
+        <span className="text-sm font-bold tabular-nums text-blue-700">{parseFloat(score).toFixed(1)}점</span>
         {/* 누가 준 점수인지 없으면 검토 회의에서 되물을 수도 없다(면접 콘솔과 같은 규칙). */}
         <span className="text-[13px] font-semibold text-ink-700">{scorerName}</span>
       </div>
@@ -348,7 +350,7 @@ function ScoreRecord({
           {comment}
         </p>
       ) : (
-        <p className="mt-1.5 text-[13px] text-ink-400">{emptyComment}</p>
+        <p className="mt-1.5 text-[13px] text-ink-500">{emptyComment}</p>
       )}
     </div>
   );
@@ -372,7 +374,7 @@ function ScoreDetail({
 }) {
   return (
     <section className="space-y-2">
-      <h4 className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
+      <h4 className="text-xs font-bold tabular-nums text-blue-700">
         면접 평가 총평 {interviewScores.length}건
       </h4>
       {interviewScores.length > 0 ? (
@@ -389,7 +391,7 @@ function ScoreDetail({
           ))}
         </div>
       ) : (
-        <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-[13px] text-amber-800">
+        <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-[13px] text-amber-700">
           면접 점수가 한 건도 없습니다. 면접을 보기로 한 사람인데 아무도 채점하지 않았습니다.
         </p>
       )}
@@ -625,7 +627,7 @@ export function RecruitReviewPanel({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-[24px] font-bold text-ink-900">5. 최종 검토 (운영진)</h1>
+            <h1 className="text-[22px] font-bold text-ink-900">5. 최종 검토 (운영진)</h1>
             <HelpButton screen="recruit-review" />
           </div>
           <p className="mt-1 text-sm text-ink-500">
@@ -662,11 +664,11 @@ export function RecruitReviewPanel({
       <Card className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1">
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-semibold text-ink-700">
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-semibold tabular-nums text-ink-700">
               <span>
                 검토 대상 <strong className="font-bold text-blue-700">{visible.length}명</strong>
                 {selectedTeam !== ALL_TEAMS_FILTER ? (
-                  <span className="ml-1 text-ink-400">(전체 {pool.length}명 중 {selectedTeam})</span>
+                  <span className="ml-1 text-ink-500">(전체 {pool.length}명 중 {selectedTeam})</span>
                 ) : null}
               </span>
               {/* 회의는 "몇 명 빼지"를 숫자로 말한다. 세어 두지 않으면 매번 눈으로 센다. */}
@@ -688,11 +690,11 @@ export function RecruitReviewPanel({
             </p>
             {/* 여기 없는 사람을 한 줄로 알린다. 결정 전에 눈으로 잡으라는 자리다. */}
             {missing.unassigned > 0 || missing.noshow > 0 || unscored > 0 ? (
-              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-ink-500">
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] tabular-nums text-ink-500">
                 {missing.unassigned > 0 ? (
-                  <span className="font-semibold text-amber-700">
-                    <Icon name="alert" size={12} className="inline" /> 면접 미배정 {missing.unassigned}명은 이
-                    목록에 없습니다
+                  <span className="inline-flex items-center gap-1 font-semibold text-amber-700">
+                    <Icon name="alert" size={12} className="shrink-0" />
+                    <span>면접 미배정 {missing.unassigned}명은 이 목록에 없습니다</span>
                   </span>
                 ) : null}
                 {missing.noshow > 0 ? <span>면접 불참 {missing.noshow}명 제외</span> : null}
@@ -711,7 +713,7 @@ export function RecruitReviewPanel({
               onClick={fetchApplicantsAndScores}
               disabled={loading || !selectedCohortId}
             >
-              <Icon name="refresh" size={14} className="mr-1 inline" />
+              <Icon name="refresh" size={14} className="inline" />
               새로고침
             </SecondaryButton>
             {visible.length > 0 ? (
@@ -724,32 +726,37 @@ export function RecruitReviewPanel({
 
         <StatusMessage text={message} />
 
-        {loading ? (
-          <p className="py-10 text-center text-sm text-ink-400">불러오는 중…</p>
+        {loading && applicants.length === 0 ? (
+          <TableSkeleton rows={6} label="검토 대상자 불러오는 중" />
         ) : visible.length === 0 && !hasIncoming ? (
-          <p className="py-10 text-center text-sm text-ink-400">
-            {pool.length === 0
-              ? '아직 면접을 본 지원자가 없습니다. 면접 콘솔에서 점수가 들어오면 여기 나옵니다.'
-              : '고른 팀에 검토할 지원자가 없습니다.'}
-          </p>
+          <EmptyState
+            plain
+            icon="users"
+            title={pool.length === 0 ? '아직 면접을 본 지원자가 없어요' : '고른 팀에 검토할 지원자가 없어요'}
+            description={
+              pool.length === 0
+                ? '면접 콘솔에서 점수가 들어오면 여기에 표시됩니다.'
+                : '다른 팀을 선택하거나 팀 필터를 전체로 바꿔 보세요.'
+            }
+          />
         ) : (
-          <div className="space-y-6">
+          <div className={`space-y-6 transition-opacity ${loading ? 'opacity-60' : ''}`}>
             {displayGroups.map((group) => {
               const incoming = incomingMoves.get(group.team) ?? [];
               return (
               <section key={group.team} className="space-y-2.5">
-                <h2 className="flex items-baseline gap-2 border-b border-cream-200 pb-1.5">
+                <h2 className="flex flex-wrap items-baseline gap-2 border-b border-ink-100 pb-1.5">
                   <span className="text-[15px] font-bold text-ink-900">{group.team}</span>
                   {/* 다른 팀에서 온 사람도 이 박스에서 보이는 사람이니 머릿수에 넣는다 —
                       8명 + 다른 팀 3명이면 '11명(8+3)'으로, 정작 이 팀 화면을 보는 팀장이
                       실제로 챙겨야 할 인원수를 한눈에 알 수 있게 한다(2026-08-24 사용자 지정). */}
-                  <span className="text-[13px] font-semibold text-ink-400">
+                  <span className="text-[13px] font-semibold tabular-nums text-ink-500">
                     {group.applicants.length + incoming.length}명
                     {incoming.length > 0 ? ` (${group.applicants.length} + ${incoming.length})` : ''}
                   </span>
                   {incoming.length > 0 ? (
                     <span
-                      className={`rounded-full border px-2 py-0.5 text-[12px] font-semibold ${MOVE_IN_STYLE.badge}`}
+                      className={`rounded-full border px-2 py-0.5 text-[12px] font-semibold tabular-nums ${MOVE_IN_STYLE.badge}`}
                     >
                       다른 팀에서 {incoming.length}명
                     </span>
@@ -774,7 +781,7 @@ export function RecruitReviewPanel({
                           <th className="w-24 p-3.5 text-center">총평</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-cream-100">
+                      <tbody className="divide-y divide-ink-100">
                         {incoming.map(({ applicant, fromTeam }) => {
                           const agg = aggregations[applicant.id];
                           return (
@@ -820,13 +827,13 @@ export function RecruitReviewPanel({
                           const saving = markingIds.has(app.id);
                           // 표시가 있으면 줄 전체에 색을 깐다 — 펼침 색보다 우선한다. 회의에서 먼저
                           // 알아야 하는 것은 "지금 열려 있나"가 아니라 "이 사람 뺐나"다.
-                          const rowTone = mark ? MARK_STYLE[mark].row : open ? 'bg-blue-50/40' : '';
+                          const rowTone = mark ? MARK_STYLE[mark].row : open ? 'bg-blue-50/40' : 'hover:bg-cream-25';
                           return (
                             <React.Fragment key={app.id}>
-                              <tr className={`transition-colors hover:bg-cream-25 ${rowTone}`}>
-                                <td className="p-3.5 text-center font-mono font-bold text-ink-500">{i + 1}</td>
+                              <tr className={`transition-colors ${rowTone}`}>
+                                <td className="p-3.5 text-center font-mono font-bold tabular-nums text-ink-500">{i + 1}</td>
                                 <td className="p-3.5 text-sm font-bold text-ink-900">{app.name}</td>
-                                <td className="p-3.5 text-[13px] text-ink-500">
+                                <td className="p-3.5 text-[13px] tabular-nums text-ink-500">
                                   {formatPhone(app.phone) || '미기재'}
                                 </td>
                                 <td className="p-3.5">
@@ -926,7 +933,7 @@ export function RecruitReviewPanel({
                             avg={formatScore(agg?.interviewScoreAvg)}
                             scorerCount={agg?.interviewScorerCount ?? 0}
                           />
-                          <div className="mt-2 rounded-xl border border-cream-200 bg-white px-3 py-2">
+                          <div className="mt-2 rounded-xl border border-ink-200 bg-white px-3 py-2">
                             <WishTeams first={applicant.wishTeam1} second={applicant.wishTeam2} />
                           </div>
                         </li>
@@ -949,18 +956,18 @@ export function RecruitReviewPanel({
                           mark
                             ? MARK_STYLE[mark].card
                             : open
-                              ? 'border-blue-200 bg-blue-50/20'
-                              : 'border-cream-200 bg-white'
+                              ? 'border-blue-300 bg-blue-50/30'
+                              : 'border-ink-200 bg-white'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2.5">
                           <span className="flex min-w-0 items-baseline gap-2">
-                            <span className="font-mono text-[13px] font-bold text-ink-400">{i + 1}</span>
+                            <span className="font-mono text-[13px] font-bold tabular-nums text-ink-500">{i + 1}</span>
                             <span className="min-w-0 break-words text-[16px] font-bold text-ink-900">{app.name}</span>
                           </span>
                           <StatusChip status={app.status} />
                         </div>
-                        <p className="mt-0.5 text-[13px] text-ink-500">{formatPhone(app.phone) || '미기재'}</p>
+                        <p className="mt-0.5 text-[13px] tabular-nums text-ink-500">{formatPhone(app.phone) || '미기재'}</p>
 
                         {/* 학교·학과와 서류 점수는 폰에서 싣지 않는다(사용자 지정). */}
                         <InterviewScoreRow
@@ -968,7 +975,7 @@ export function RecruitReviewPanel({
                           scorerCount={agg?.interviewScorerCount ?? 0}
                         />
 
-                        <div className="mt-2 rounded-xl border border-cream-200 bg-white px-3 py-2">
+                        <div className="mt-2 rounded-xl border border-ink-200 bg-white px-3 py-2">
                           <WishTeams first={app.wishTeam1} second={app.wishTeam2} />
                         </div>
 
@@ -997,7 +1004,7 @@ export function RecruitReviewPanel({
                             반 칸에 넣으면 "봉사 1팀"이 잘린다. */}
                         {mark === 'move' ? (
                           <div className="mt-2 flex items-center gap-2">
-                            <span className="shrink-0 text-[12px] font-semibold text-amber-800">보낼 팀</span>
+                            <span className="shrink-0 text-[12px] font-semibold text-amber-700">보낼 팀</span>
                             <MoveTeamSelect
                               value={app.reviewMoveTeam ?? null}
                               teams={teams}
@@ -1014,7 +1021,7 @@ export function RecruitReviewPanel({
                           open={open}
                           onClick={() => toggleExpand(app.id)}
                           srLabel={`${app.name} 면접 총평 ${open ? '접기' : '펼치기'}`}
-                          className="mt-2 w-full"
+                          className="mt-2 min-h-tap w-full"
                         />
                         {open ? (
                           <div className="mt-2.5 rounded-xl bg-cream-50 p-3">

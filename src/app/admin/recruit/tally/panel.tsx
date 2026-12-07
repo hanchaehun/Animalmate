@@ -9,20 +9,36 @@ import { matchesTeamFilter } from '@/recruit/team-filter';
 import type { ApplicantAggregate } from '@/recruit/aggregate';
 import { recruitStatusBadge, BADGE_TONE_CLASS } from '@/recruit/status-label';
 import { formatScore, docSampleState } from '@/recruit/display';
+import { Modal } from '@/components/modal';
 import { RecruitNav } from '@/components/recruit-nav';
-import { Banner, Card, CardField, DangerButton, Input, RowCard, SecondaryButton, StatusMessage, TableCards, TeamOptions, ToolbarSelect } from '@/components/ui';
+import {
+  Banner,
+  Button,
+  Card,
+  CardField,
+  DangerButton,
+  EmptyState,
+  Input,
+  RowCard,
+  SecondaryButton,
+  StatusMessage,
+  TableCards,
+  TableSkeleton,
+  TeamOptions,
+  ToolbarSelect,
+} from '@/components/ui';
 
 // 표(PC)와 카드(모바일)가 같은 조각을 쓰도록 뽑아 둔다 — 한쪽만 고치는 사고를 막는다.
 function SampleChip({ sample }: { sample: string }) {
   if (sample === 'unscored')
     return (
-      <span className="inline-flex items-center rounded-md bg-coral-100 px-1.5 py-0.5 text-[10px] font-bold text-coral-700">
+      <span className="inline-flex items-center gap-1 rounded-md bg-coral-100 px-1.5 py-0.5 text-[10px] font-bold text-coral-700">
         <Icon name="alert" size={12} className="inline" /> 아무도 안 봄
       </span>
     );
   if (sample === 'deficient')
     return (
-      <span className="inline-flex items-center rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">
+      <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">
         <Icon name="alert" size={12} className="inline" /> 표본 부족 (&lt;3)
       </span>
     );
@@ -53,7 +69,9 @@ export function RecruitTallyPanel({ role }: { role: Role }) {
   const [selectedTeam, setSelectedTeam] = useState('ALL');
   const [topNInput, setTopNInput] = useState('20');
   const [loading, setLoading] = useState(false);
+  const [fetching, setFetching] = useState(true);
   const [message, setMessage] = useState('');
+  const [confirmDecision, setConfirmDecision] = useState<'doc_pass' | 'doc_fail' | null>(null);
 
   const fetchCohorts = useCallback(async () => {
     try {
@@ -69,14 +87,19 @@ export function RecruitTallyPanel({ role }: { role: Role }) {
   }, []);
 
   const fetchApplicantsAndScores = useCallback(async () => {
-    // 두 요청은 서로를 기다릴 이유가 없다. 집계 화면은 자기소개서를 쓰지 않으므로 slim 으로 받는다.
-    const [appRes, scoreRes] = await Promise.all([
-      fetch(`/api/recruit/applicants?cohortId=${selectedCohortId}&slim=1`),
-      fetch(`/api/recruit/scores?cohortId=${selectedCohortId}`),
-    ]);
-    const [appData, scoreData] = await Promise.all([appRes.json(), scoreRes.json()]);
-    if (appData.applicants) setApplicants(appData.applicants);
-    if (scoreData.aggregations) setAggregations(scoreData.aggregations);
+    setFetching(true);
+    try {
+      // 두 요청은 서로를 기다릴 이유가 없다. 집계 화면은 자기소개서를 쓰지 않으므로 slim 으로 받는다.
+      const [appRes, scoreRes] = await Promise.all([
+        fetch(`/api/recruit/applicants?cohortId=${selectedCohortId}&slim=1`),
+        fetch(`/api/recruit/scores?cohortId=${selectedCohortId}`),
+      ]);
+      const [appData, scoreData] = await Promise.all([appRes.json(), scoreRes.json()]);
+      if (appData.applicants) setApplicants(appData.applicants);
+      if (scoreData.aggregations) setAggregations(scoreData.aggregations);
+    } finally {
+      setFetching(false);
+    }
   }, [selectedCohortId]);
 
   useEffect(() => {
@@ -84,10 +107,13 @@ export function RecruitTallyPanel({ role }: { role: Role }) {
   }, [fetchCohorts]);
 
   useEffect(() => {
+    setApplicants([]);
     if (selectedCohortId) {
       fetchApplicantsAndScores();
+    } else if (!cohortsLoading) {
+      setFetching(false);
     }
-  }, [selectedCohortId, fetchApplicantsAndScores]);
+  }, [selectedCohortId, cohortsLoading, fetchApplicantsAndScores]);
 
   // 팀·기수를 바꾸면 선택을 푼다. 안 그러면 1팀에서 고른 20명이 2팀 화면에서도 그대로 남아,
   // 보이지 않는 사람들이 함께 확정된다.
@@ -177,10 +203,15 @@ export function RecruitTallyPanel({ role }: { role: Role }) {
         const skipped = reasons.length > 0 ? ` (제외: ${reasons.join(', ')})` : '';
         setMessage(`✅ ${data.updatedCount}명을 [${passStatus === 'doc_pass' ? '서류 합격' : '서류 불합격'}]으로 확정했습니다.${skipped}`);
         setSelectedIds(new Set());
+        setConfirmDecision(null);
         await fetchApplicantsAndScores();
       } else {
+        setConfirmDecision(null);
         setMessage(`❌ 오류: ${data.error}`);
       }
+    } catch {
+      setConfirmDecision(null);
+      setMessage('❌ 요청을 처리하지 못했습니다. 연결을 확인해 주세요.');
     } finally {
       setLoading(false);
     }
@@ -220,7 +251,7 @@ export function RecruitTallyPanel({ role }: { role: Role }) {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-[24px] font-bold text-ink-900">2. 서류 집계 및 서류 합격 확정 (회장단)</h1>
+            <h1 className="text-[22px] font-bold text-ink-900">2. 서류 집계 및 서류 합격 확정 (회장단)</h1>
             <HelpButton screen="recruit-tally" />
           </div>
           <p className="mt-1 text-sm text-ink-500">운영진 심사 결과를 팀별 종합 집계하여 면접 대상자(서류 합격자)를 일괄 결정합니다.</p>
@@ -262,10 +293,10 @@ export function RecruitTallyPanel({ role }: { role: Role }) {
             <div className="text-xs font-semibold text-ink-500">
               {selectedTeam === 'ALL' ? '총 지원자 수' : `지원자 수 (${selectedTeam})`}
             </div>
-            <div className="text-2xl font-bold text-ink-900 mt-1">
+            <div className="mt-1 text-2xl font-bold tabular-nums text-ink-900">
               {filteredApplicants.length}명
               {selectedTeam !== 'ALL' && (
-                <span className="ml-1 text-sm font-medium text-ink-400">/ 전체 {applicants.length}명</span>
+                <span className="ml-1 text-sm font-medium text-ink-500">/ 전체 {applicants.length}명</span>
               )}
             </div>
           </div>
@@ -277,9 +308,9 @@ export function RecruitTallyPanel({ role }: { role: Role }) {
         <Card className="flex items-center justify-between p-4">
           <div>
             <div className="text-xs font-semibold text-ink-500">현재 서류 합격자</div>
-            <div className="text-2xl font-bold text-success mt-1">{docPassCount}명</div>
+            <div className="mt-1 text-2xl font-bold tabular-nums text-success-700">{docPassCount}명</div>
           </div>
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-success-100 text-success">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-success-100 text-success-700">
             <Icon name="check" size={20} />
           </span>
         </Card>
@@ -287,12 +318,12 @@ export function RecruitTallyPanel({ role }: { role: Role }) {
         <Card className="flex items-center justify-between p-4">
           <div>
             <div className="text-xs font-semibold text-ink-500">손봐야 할 지원자</div>
-            <div className="mt-1 flex items-baseline gap-3">
-              <span className={`text-2xl font-bold ${unscoredCount > 0 ? 'text-coral-600' : 'text-ink-400'}`}>
+            <div className="mt-1 flex items-baseline gap-3 tabular-nums">
+              <span className={`text-2xl font-bold ${unscoredCount > 0 ? 'text-coral-600' : 'text-ink-500'}`}>
                 {unscoredCount}명
                 <span className="ml-1 text-xs font-semibold text-ink-500">미채점</span>
               </span>
-              <span className={`text-2xl font-bold ${deficientCount > 0 ? 'text-warning-700' : 'text-ink-400'}`}>
+              <span className={`text-2xl font-bold ${deficientCount > 0 ? 'text-warning-700' : 'text-ink-500'}`}>
                 {deficientCount}명
                 <span className="ml-1 text-xs font-semibold text-ink-500">표본 부족</span>
               </span>
@@ -300,7 +331,7 @@ export function RecruitTallyPanel({ role }: { role: Role }) {
           </div>
           <span
             className={`flex h-10 w-10 items-center justify-center rounded-xl ${
-              unscoredCount + deficientCount > 0 ? 'bg-amber-100 text-amber-700' : 'bg-cream-100 text-ink-400'
+              unscoredCount + deficientCount > 0 ? 'bg-amber-100 text-amber-700' : 'bg-cream-100 text-ink-500'
             }`}
           >
             <Icon name="alert" size={20} />
@@ -323,33 +354,38 @@ export function RecruitTallyPanel({ role }: { role: Role }) {
 
       {/* 일괄 액션 바 */}
       <Card className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-cream-200 pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-ink-100 pb-4">
           {/* 360px 에서 "상위 석차 자동 선택 + 입력칸 + 버튼"이 한 줄에 들어가지 않는다 — 접히게 둔다. */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <span className="text-sm font-bold text-ink-900">상위 석차 자동 선택:</span>
             <div className="flex items-center gap-1.5">
-              <Input
-                type="number"
-                uiSize="sm"
-                min={1}
-                aria-label="자동 선택할 상위 인원 수"
-                value={topNInput}
-                onChange={(e) => setTopNInput(e.target.value)}
-                className="w-20 min-h-tap text-center font-bold"
-              />
-              <span className="text-xs text-ink-500 font-semibold">명</span>
+              <div className="w-20">
+                <Input
+                  type="number"
+                  uiSize="sm"
+                  min={1}
+                  aria-label="자동 선택할 상위 인원 수"
+                  value={topNInput}
+                  onChange={(e) => setTopNInput(e.target.value)}
+                  className="text-center font-bold tabular-nums"
+                />
+              </div>
+              <span className="text-xs font-semibold text-ink-500">명</span>
               <SecondaryButton type="button" onClick={handleSelectTopN}>
                 상위 N명 선택
               </SecondaryButton>
             </div>
           </div>
 
-          {/* 한 줄 안의 컨트롤 높이를 36px 로 통일한다.
-              예전엔 셀렉트(h-9)·확정 버튼(48px)·불합격 버튼(36px)이 뒤섞여 들쭉날쭉했다. */}
           <div className="flex flex-wrap items-center gap-2">
-            <span className="mr-1 text-[13px] font-semibold text-ink-500">
+            <span className="mr-1 text-[13px] font-semibold tabular-nums text-ink-500">
               선택 <strong className="font-bold text-blue-600">{selectedIds.size}명</strong>
             </span>
+            {selectedIds.size > 0 && (
+              <SecondaryButton type="button" onClick={() => setSelectedIds(new Set())}>
+                선택 해제
+              </SecondaryButton>
+            )}
             <ToolbarSelect
               label="팀 이관"
               disabled={loading || selectedIds.size === 0}
@@ -361,21 +397,21 @@ export function RecruitTallyPanel({ role }: { role: Role }) {
               }}
             >
               <option value="">선택…</option>
-                <TeamOptions teams={teams} loading={teamsLoading} />
-              </ToolbarSelect>
+              <TeamOptions teams={teams} loading={teamsLoading} />
+            </ToolbarSelect>
 
             <SecondaryButton
               type="button"
               disabled={loading || selectedIds.size === 0}
-              onClick={() => handleConfirmDocPass('doc_pass')}
-              className="border-success bg-success-100 text-success-700 hover:bg-success-100/70"
+              onClick={() => setConfirmDecision('doc_pass')}
+              className="!border-success !bg-success-100 !text-success-700 hover:!bg-success-100/70"
             >
               서류합격 확정
             </SecondaryButton>
             <DangerButton
               type="button"
               disabled={loading || selectedIds.size === 0}
-              onClick={() => handleConfirmDocPass('doc_fail')}
+              onClick={() => setConfirmDecision('doc_fail')}
             >
               불합격 처리
             </DangerButton>
@@ -384,105 +420,164 @@ export function RecruitTallyPanel({ role }: { role: Role }) {
 
         <StatusMessage text={message} />
 
-        {/* 집계 목록 — 노트북은 표, 폰·태블릿은 카드(TableCards 주석 참고). */}
-        <TableCards
-          table={
-            <table className="w-full text-left text-xs">
-              <thead className="bg-cream-100 font-semibold text-ink-700">
-                <tr>
-                  <th className="w-10 p-3.5 text-center">선택</th>
-                  <th className="w-12 p-3.5 text-center">석차</th>
-                  <th className="p-3.5">이름</th>
-                  <th className="p-3.5">학교 / 학과</th>
-                  <th className="p-3.5">소속 배정팀 (1지망)</th>
-                  <th className="p-3.5">서류 평균 점수</th>
-                  <th className="p-3.5">채점 인원</th>
-                  <th className="p-3.5">현재 상태</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-cream-100">
-                {rows.map(({ app, docAvg, scorerCount, rank, sample, effectiveTeam }) => {
-                  const isSelected = selectedIds.has(app.id);
-                  return (
-                    <tr key={app.id} className={`transition-colors hover:bg-cream-25 ${isSelected ? 'bg-blue-50/50' : ''}`}>
-                      <td className="p-0 text-center">
-                        {/* 라벨로 감싸 셀 전체를 누를 수 있게 한다 — 16px 네모만 노리면 자꾸 빗나간다. */}
-                        <label className="flex min-h-tap cursor-pointer items-center justify-center px-3.5" aria-label={`${app.name} 선택`}>
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={() => handleToggleSelect(app.id)}
-                            className="h-5 w-5 rounded border-ink-300 text-blue-600 focus:ring-blue-500"
-                          />
-                        </label>
-                      </td>
-                      <td className="p-3.5 text-center font-mono font-bold text-ink-500">
-                        {rank === null ? <span className="text-ink-300">-</span> : rank}
-                      </td>
-                      <td className="p-3.5 text-sm font-bold text-ink-900">{app.name}</td>
-                      <td className="p-3.5 text-ink-700">
-                        {app.school} {app.department}
-                      </td>
-                      <td className="p-3.5 font-semibold text-ink-700">
-                        {effectiveTeam} <span className="text-[11px] font-normal text-ink-400">({app.wishTeam1 || '-'})</span>
-                      </td>
-                      <td className="p-3.5">
-                        {docAvg !== null ? (
-                          <span className="text-sm font-bold text-blue-700">{docAvg}점</span>
-                        ) : (
-                          <span className="text-ink-400">미채점</span>
-                        )}
-                      </td>
-                      <td className="p-3.5 text-ink-700">
-                        <span className="font-semibold">{scorerCount}명</span>
-                        <span className="ml-2">
-                          <SampleChip sample={sample} />
-                        </span>
-                      </td>
-                      <td className="p-3.5">
-                        <StatusChip status={app.status} />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          }
-          cards={rows.map(({ app, docAvg, scorerCount, rank, sample, effectiveTeam }) => (
-            <RowCard
-              key={app.id}
-              selected={selectedIds.has(app.id)}
-              onSelect={() => handleToggleSelect(app.id)}
-              selectLabel={`${app.name} 선택`}
-              badge={<StatusChip status={app.status} />}
-              title={
-                <span className="flex items-baseline gap-2">
-                  {/* 석차는 카드에서도 맨 앞에 둔다 — 정렬 근거가 보이지 않으면 목록 순서가 임의로 보인다. */}
-                  <span className="font-mono text-[13px] font-bold text-ink-400">{rank === null ? '-' : rank}</span>
-                  {app.name}
-                </span>
-              }
-            >
-              <CardField label="학교 / 학과">
-                {app.school} {app.department}
-              </CardField>
-              <CardField label="배정팀 (1지망)">
-                <span className="font-semibold">{effectiveTeam}</span>{' '}
-                <span className="text-[11px] text-ink-400">({app.wishTeam1 || '-'})</span>
-              </CardField>
-              <CardField label="서류 평균">
-                {docAvg !== null ? <span className="font-bold text-blue-700">{docAvg}점</span> : <span className="text-ink-400">미채점</span>}
-              </CardField>
-              <CardField label="채점 인원">
-                <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
-                  <span className="font-semibold">{scorerCount}명</span>
-                  <SampleChip sample={sample} />
-                </span>
-              </CardField>
-            </RowCard>
-          ))}
-        />
+        {/* 집계 목록 — 노트북은 표, 폰·태블릿은 카드(TableCards 주석 참고).
+            재조회 중에는 표를 스켈레톤으로 갈아 끼우지 않는다(스크롤이 튀지 않게). */}
+        {fetching && applicants.length === 0 ? (
+          <TableSkeleton rows={6} label="서류 집계 불러오는 중" />
+        ) : rows.length === 0 ? (
+          <EmptyState plain icon="users" title="표시할 지원자가 없어요." description="기수나 팀 필터를 확인해 주세요." />
+        ) : (
+          <div className={fetching ? 'opacity-60 transition-opacity' : ''}>
+          <TableCards
+            table={
+              <table className="w-full text-left text-xs">
+                <thead className="bg-cream-100 font-semibold text-ink-700">
+                  <tr>
+                    <th className="w-12 p-0 text-center">
+                      <label className="flex min-h-tap cursor-pointer items-center justify-center px-3" aria-label="전체 선택">
+                        <input
+                          type="checkbox"
+                          checked={rows.length > 0 && rows.every((r) => selectedIds.has(r.app.id))}
+                          onChange={(e) => {
+                            if (e.target.checked) setSelectedIds(new Set(rows.map((r) => r.app.id)));
+                            else setSelectedIds(new Set());
+                          }}
+                          className="h-5 w-5 rounded border-ink-300 text-blue-600 focus:ring-blue-500"
+                        />
+                      </label>
+                    </th>
+                    <th className="w-12 p-3.5 text-center">석차</th>
+                    <th className="p-3.5">이름</th>
+                    <th className="p-3.5">학교 / 학과</th>
+                    <th className="p-3.5">소속 배정팀 (1지망)</th>
+                    <th className="p-3.5">서류 평균 점수</th>
+                    <th className="p-3.5">채점 인원</th>
+                    <th className="p-3.5">현재 상태</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-ink-100">
+                  {rows.map(({ app, docAvg, scorerCount, rank, sample, effectiveTeam }) => {
+                    const isSelected = selectedIds.has(app.id);
+                    return (
+                      <tr key={app.id} className={`transition-colors hover:bg-cream-25 ${isSelected ? 'bg-blue-50/50' : ''}`}>
+                        <td className="p-0 text-center">
+                          {/* 라벨로 감싸 셀 전체를 누를 수 있게 한다 — 16px 네모만 노리면 자꾸 빗나간다. */}
+                          <label className="flex min-h-tap cursor-pointer items-center justify-center px-3.5" aria-label={`${app.name} 선택`}>
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => handleToggleSelect(app.id)}
+                              className="h-5 w-5 rounded border-ink-300 text-blue-600 focus:ring-blue-500"
+                            />
+                          </label>
+                        </td>
+                        <td className="p-3.5 text-center font-mono font-bold tabular-nums text-ink-500">
+                          {rank === null ? <span className="text-ink-300">-</span> : rank}
+                        </td>
+                        <td className="p-3.5 text-sm font-bold text-ink-900">{app.name}</td>
+                        <td className="p-3.5 text-ink-700">
+                          {app.school} {app.department}
+                        </td>
+                        <td className="p-3.5 font-semibold text-ink-700">
+                          {effectiveTeam} <span className="text-[11px] font-normal text-ink-500">({app.wishTeam1 || '-'})</span>
+                        </td>
+                        <td className="p-3.5 tabular-nums">
+                          {docAvg !== null ? (
+                            <span className="text-sm font-bold text-blue-700">{docAvg}점</span>
+                          ) : (
+                            <span className="text-ink-500">미채점</span>
+                          )}
+                        </td>
+                        <td className="p-3.5 tabular-nums text-ink-700">
+                          <span className="font-semibold">{scorerCount}명</span>
+                          <span className="ml-2">
+                            <SampleChip sample={sample} />
+                          </span>
+                        </td>
+                        <td className="p-3.5">
+                          <StatusChip status={app.status} />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            }
+            cards={rows.map(({ app, docAvg, scorerCount, rank, sample, effectiveTeam }) => (
+              <RowCard
+                key={app.id}
+                selected={selectedIds.has(app.id)}
+                onSelect={() => handleToggleSelect(app.id)}
+                selectLabel={`${app.name} 선택`}
+                badge={<StatusChip status={app.status} />}
+                title={
+                  <span className="flex items-baseline gap-2">
+                    {/* 석차는 카드에서도 맨 앞에 둔다 — 정렬 근거가 보이지 않으면 목록 순서가 임의로 보인다. */}
+                    <span className="font-mono text-[13px] font-bold tabular-nums text-ink-500">{rank === null ? '-' : rank}</span>
+                    {app.name}
+                  </span>
+                }
+              >
+                <CardField label="학교 / 학과">
+                  {app.school} {app.department}
+                </CardField>
+                <CardField label="배정팀 (1지망)">
+                  <span className="font-semibold">{effectiveTeam}</span>{' '}
+                  <span className="text-[11px] text-ink-500">({app.wishTeam1 || '-'})</span>
+                </CardField>
+                <CardField label="서류 평균">
+                  {docAvg !== null ? <span className="font-bold tabular-nums text-blue-700">{docAvg}점</span> : <span className="text-ink-500">미채점</span>}
+                </CardField>
+                <CardField label="채점 인원">
+                  <span className="inline-flex flex-wrap items-center justify-end gap-1.5 tabular-nums">
+                    <span className="font-semibold">{scorerCount}명</span>
+                    <SampleChip sample={sample} />
+                  </span>
+                </CardField>
+              </RowCard>
+            ))}
+          />
+          </div>
+        )}
       </Card>
+
+      {confirmDecision ? (
+        <Modal
+          title={confirmDecision === 'doc_pass' ? '서류 합격을 확정할까요?' : '서류 불합격으로 처리할까요?'}
+          onClose={() => {
+            if (!loading) setConfirmDecision(null);
+          }}
+          footer={
+            <div className="flex justify-end gap-2">
+              <SecondaryButton type="button" disabled={loading} onClick={() => setConfirmDecision(null)}>
+                취소
+              </SecondaryButton>
+              {confirmDecision === 'doc_pass' ? (
+                <Button type="button" disabled={loading} onClick={() => void handleConfirmDocPass('doc_pass')}>
+                  {loading ? '확정 중…' : `${selectedIds.size}명 서류합격 확정`}
+                </Button>
+              ) : (
+                <DangerButton type="button" disabled={loading} onClick={() => void handleConfirmDocPass('doc_fail')}>
+                  {loading ? '처리 중…' : `${selectedIds.size}명 불합격 처리`}
+                </DangerButton>
+              )}
+            </div>
+          }
+        >
+          <div className="space-y-3 text-sm leading-relaxed text-ink-700">
+            <p>
+              선택한 <strong className="font-bold tabular-nums text-ink-900">{selectedIds.size}명</strong>을{' '}
+              <strong className={confirmDecision === 'doc_pass' ? 'text-blue-700' : 'text-coral-700'}>
+                {confirmDecision === 'doc_pass' ? '서류 합격' : '서류 불합격'}
+              </strong>
+              으로 확정합니다.
+            </p>
+            <p className="rounded-xl border border-amber-300/70 bg-amber-50 px-3.5 py-2.5 text-[13px] text-amber-700">
+              이미 서류 결과가 확정된 지원자는 자동으로 건너뛰며, 한 번 확정하면 다시 일괄 변경하기 어렵습니다. 인원수를 확인한 뒤 진행해 주세요.
+            </p>
+          </div>
+        </Modal>
+      ) : null}
     </div>
   );
 }

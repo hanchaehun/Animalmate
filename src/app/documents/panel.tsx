@@ -1,15 +1,29 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { apiGet, apiPost, errorMessage } from '@/lib/api';
-import { Card, Button, SecondaryButton, DangerButton, Field, Input, Textarea, Select, ErrorText, Banner } from '@/components/ui';
+import {
+  Card,
+  CardSkeleton,
+  EmptyState,
+  Button,
+  SecondaryButton,
+  DangerButton,
+  Field,
+  Input,
+  Textarea,
+  Select,
+  ErrorText,
+  Banner,
+} from '@/components/ui';
 import { Icon } from '@/components/icon';
+import { Toast } from '@/components/toast';
 
 type Visibility = 'member' | 'staff' | 'board';
 const VIS_LABEL: Record<Visibility, string> = { member: '전체 부원', staff: '운영진', board: '회장단' };
 const VIS_TONE: Record<Visibility, string> = {
-  member: 'bg-success-100 text-success',
-  staff: 'bg-blue-50 text-blue-600',
-  board: 'bg-amber-50 text-amber-600',
+  member: 'bg-success-100 text-success-700',
+  staff: 'bg-blue-50 text-blue-700',
+  board: 'bg-amber-50 text-amber-700',
 };
 function VisBadge({ v }: { v: Visibility }) {
   return <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${VIS_TONE[v]}`}>{VIS_LABEL[v]}</span>;
@@ -52,6 +66,8 @@ export function DocumentsPanel() {
   const [error, setError] = useState('');
   const [pii, setPii] = useState<PiiFinding[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [openingId, setOpeningId] = useState<string | null>(null);
+  const [toast, setToast] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
   // 불러오는 중과 "정말로 없음"을 구분한다.
@@ -80,12 +96,15 @@ export function DocumentsPanel() {
     setDraft({ ...draft, contentMd: text, title: draft.title.trim() || nameNoExt });
     setPii(null);
     setError('');
+    setToast(`${file.name} 파일을 불러왔어요.`);
   }
 
   async function openEdit(id: string) {
     setError('');
     setPii(null);
+    setOpeningId(id);
     const r = await apiGet<{ document: Draft }>(`/api/documents/${id}`);
+    setOpeningId(null);
     if (r.ok) setDraft({ id: r.data.document.id, title: r.data.document.title, contentMd: r.data.document.contentMd, visibility: r.data.document.visibility });
     else setError(errorMessage(r.data.error));
   }
@@ -95,6 +114,7 @@ export function DocumentsPanel() {
     setError('');
     setPii(null);
     setBusy(true);
+    const wasEdit = Boolean(draft.id);
     // 소유는 받지 않는다 — 서버가 생성자(개인) 소유로 둔다. 회장단·시스템관리자는 전체 편집 가능.
     const body = { title: draft.title, contentMd: draft.contentMd, visibility: draft.visibility, piiAck };
     const r = draft.id ? await apiPost(`/api/documents/${draft.id}`, body, 'PATCH') : await apiPost('/api/documents', body);
@@ -107,19 +127,23 @@ export function DocumentsPanel() {
       return setError(errorMessage(r.data.error));
     }
     setDraft(null);
+    setToast(wasEdit ? '문서를 수정했어요.' : '문서를 저장했어요.');
     void load();
   }
 
   async function del(id: string) {
     if (!confirm('이 문서를 삭제할까요? 챗봇 검색에서도 사라져요.')) return;
     setError('');
+    setBusy(true);
     const r = await fetch(`/api/documents/${id}`, { method: 'DELETE' });
+    setBusy(false);
     if (!r.ok) {
       const d = await r.json().catch(() => ({}));
       setError(errorMessage(d.error, d.message));
       return;
     }
     if (draft?.id === id) setDraft(null);
+    setToast('문서를 삭제했어요.');
     void load();
   }
 
@@ -128,7 +152,11 @@ export function DocumentsPanel() {
     const kind = NEW_KINDS.find((k) => k.visibility === draft.visibility);
     return (
       <div className="mx-auto max-w-2xl space-y-4">
-        <button onClick={() => setDraft(null)} className="flex items-center gap-1 text-[14px] text-ink-500">
+        <button
+          type="button"
+          onClick={() => setDraft(null)}
+          className="-ml-1.5 inline-flex min-h-tap items-center gap-1 rounded-xl px-1.5 text-[14px] font-semibold text-ink-500 transition-colors hover:text-ink-900"
+        >
           <Icon name="chevronRight" size={16} className="rotate-180" /> 목록으로
         </button>
         <div>
@@ -140,18 +168,18 @@ export function DocumentsPanel() {
             <div className="space-y-1 text-[13px]">
               {pii.map((f, i) => (
                 <div key={i}>
-                  • {f.label} <span className="text-ink-400">({f.sample})</span>
+                  • {f.label} <span className="text-warning-700/80">({f.sample})</span>
                 </div>
               ))}
               <p className="mt-2">회원 명단·연락처·계좌는 챗봇 자료에 넣지 마세요. 그래도 저장하려면 아래 버튼을 눌러주세요.</p>
-              <SecondaryButton className="mt-2" disabled={busy} onClick={() => void save(true)}>
+              <SecondaryButton type="button" className="mt-2" disabled={busy} onClick={() => void save(true)}>
                 확인했고 그대로 저장
               </SecondaryButton>
             </div>
           </Banner>
         ) : null}
         <Card className="space-y-4">
-          <Field label="제목">
+          <Field label="제목" required>
             <Input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="예: 회비 안내" />
           </Field>
           <Field
@@ -175,17 +203,25 @@ export function DocumentsPanel() {
               value={draft.contentMd}
               onChange={(e) => setDraft({ ...draft, contentMd: e.target.value })}
               rows={14}
-              placeholder={'## 회비\n한 학기 회비는 2만원입니다.'}
+              placeholder={'## 회비\n한 학기 회비는 2만원이에요.'}
             />
           </Field>
           <ErrorText>{error}</ErrorText>
-          <div className="flex gap-2">
-            <Button disabled={busy || !draft.title.trim()} onClick={() => void save(false)}>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" disabled={busy || !draft.title.trim()} onClick={() => void save(false)}>
               {busy ? '저장 중…' : '저장'}
             </Button>
-            {draft.id ? <DangerButton onClick={() => void del(draft.id!)}>삭제</DangerButton> : null}
+            <SecondaryButton type="button" disabled={busy} onClick={() => setDraft(null)}>
+              취소
+            </SecondaryButton>
+            {draft.id ? (
+              <DangerButton type="button" disabled={busy} className="ml-auto" onClick={() => void del(draft.id!)}>
+                삭제
+              </DangerButton>
+            ) : null}
           </div>
         </Card>
+        <Toast text={toast} onDone={() => setToast('')} />
       </div>
     );
   }
@@ -195,16 +231,16 @@ export function DocumentsPanel() {
     <div className="space-y-5">
       <div>
         <h1 className="text-[22px] font-bold text-ink-900">문서</h1>
-        <p className="mt-1 text-[13px] text-ink-500">
+        <p className="mt-1 text-[13px] leading-relaxed text-ink-500">
           챗봇이 답변 근거로 쓰는 안내 문서예요. 공개 범위를 골라 새로 만들어요.
           <br />
           {/* 총회 날짜가 문서와 캘린더 두 곳에 있으면 한쪽은 반드시 낡는다. 챗봇은 캘린더를 그때그때
               읽으므로(list_club_schedules), 날짜 있는 것은 캘린더 한 곳에만 두는 편이 항상 맞다(결정 86). */}
-          <span className="text-ink-400">
-            <b className="font-semibold text-ink-500">일정 관련 정보는 캘린더에만 저장하세요.</b> 문서에도 적으면 한쪽이 낡아 챗봇이 틀린 날짜를 답해요.
+          <span>
+            <b className="font-semibold text-ink-700">일정 관련 정보는 캘린더에만 저장하세요.</b> 문서에도 적으면 한쪽이 낡아 챗봇이 틀린 날짜를 답해요.
           </span>
           <br />
-          <span className="text-ink-400">부원 명단·연락처 같은 개인정보는 넣지 마세요(챗봇 자료가 아니라 회원 관리·드라이브에서 다뤄요).</span>
+          <span>부원 명단·연락처 같은 개인정보는 넣지 마세요(챗봇 자료가 아니라 회원 관리·드라이브에서 다뤄요).</span>
         </p>
       </div>
 
@@ -213,16 +249,17 @@ export function DocumentsPanel() {
         {NEW_KINDS.map((k) => (
           <button
             key={k.visibility}
+            type="button"
             onClick={() => setDraft({ id: null, title: '', contentMd: '', visibility: k.visibility })}
-            className="text-left"
+            className="group rounded-2xl text-left"
           >
-            <Card className="flex h-full items-start gap-3 transition-colors hover:border-blue-300">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+            <Card className="flex h-full items-start gap-3 transition-all duration-150 group-hover:border-blue-300 group-hover:shadow-raised">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 transition-colors group-hover:bg-blue-100">
                 <Icon name="plus" size={18} />
               </span>
               <span className="min-w-0">
                 <strong className="block text-[15px] font-semibold text-ink-900">{k.title}</strong>
-                <span className="mt-0.5 block text-[12px] leading-relaxed text-ink-400">{k.examples}</span>
+                <span className="mt-0.5 block text-[12px] leading-relaxed text-ink-500">{k.examples}</span>
               </span>
             </Card>
           </button>
@@ -232,29 +269,41 @@ export function DocumentsPanel() {
       {error ? <ErrorText>{error}</ErrorText> : null}
 
       {loading ? (
-        <Card>
-          <p className="text-[14px] text-ink-500">불러오는 중…</p>
-        </Card>
+        <CardSkeleton rows={3} label="문서 목록 불러오는 중" />
       ) : docs.length === 0 ? (
-        <Card>
-          <p className="text-[14px] text-ink-500">아직 문서가 없어요. 위에서 공개 범위를 골라 첫 문서를 만들어 보세요.</p>
-        </Card>
+        <EmptyState icon="layers" title="아직 문서가 없어요." description="위에서 공개 범위를 골라 첫 문서를 만들어 보세요." />
       ) : (
         <div className="space-y-2">
           {docs.map((d) => (
-            <Card key={d.id} className="flex items-center gap-3">
-              <button onClick={() => void openEdit(d.id)} className="min-w-0 flex-1 text-left">
-                <strong className="block truncate text-[15px] font-semibold text-ink-900">{d.title}</strong>
-                <span className="text-[12px] text-ink-400">{new Date(d.updatedAt).toLocaleDateString('ko-KR')} 수정</span>
+            <Card key={d.id} className="flex items-center gap-2 transition-colors hover:border-blue-300">
+              <button
+                type="button"
+                disabled={openingId !== null}
+                onClick={() => void openEdit(d.id)}
+                className="min-h-tap min-w-0 flex-1 rounded-xl text-left disabled:opacity-60"
+              >
+                <strong className="block truncate text-[15px] font-semibold text-ink-900">
+                  {openingId === d.id ? `${d.title} (불러오는 중…)` : d.title}
+                </strong>
+                <span className="text-[12px] tabular-nums text-ink-500">
+                  {new Date(d.updatedAt).toLocaleDateString('ko-KR')} 수정
+                </span>
               </button>
               <VisBadge v={d.visibility} />
-              <button onClick={() => void del(d.id)} aria-label="삭제" className="text-ink-300 hover:text-coral-500">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void del(d.id)}
+                aria-label={`${d.title} 삭제`}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink-500 transition-colors hover:bg-coral-50 hover:text-coral-600 disabled:opacity-40"
+              >
                 <Icon name="trash" size={16} />
               </button>
             </Card>
           ))}
         </div>
       )}
+      <Toast text={toast} onDone={() => setToast('')} />
     </div>
   );
 }

@@ -2,6 +2,7 @@
 // 면접 당일 대기실 업무 배정표 — 명단 체크·대기실 안내·인솔을 누가 맡는지 시간대별로 정한다.
 // 지난 기수는 이걸 별도 엑셀로 돌렸다(22.png). 면접 시간표와 **같은 시간축**을 쓴다.
 import { useEffect, useState } from 'react';
+import { Icon } from '@/components/icon';
 import { Card, CardBlock, CardField, RowCard, Select, StatusMessage, TableCards } from '@/components/ui';
 import { formatTimeRange } from '@/recruit/timetable';
 import { DUTY_ALL, buildDutyRows, findDoubleBookedDuties, type DutyRow } from '@/recruit/duty-rules';
@@ -135,7 +136,8 @@ export function DutyRoster({
         right={
           <>
             {doubled.length > 0 && (
-              <span className="rounded-md bg-amber-100 px-2 py-1 text-[11px] font-bold text-amber-700">
+              <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-1 text-[11px] font-bold tabular-nums text-amber-700">
+                <Icon name="alert" size={12} />
                 같은 시간에 두 업무를 맡은 사람 {doubled.length}건
               </span>
             )}
@@ -150,23 +152,25 @@ export function DutyRoster({
           <table className="w-full border-collapse text-left text-xs">
             <thead className="bg-cream-100">
               <tr>
-                <th className="w-32 whitespace-nowrap border-b border-cream-200 p-2 font-bold text-ink-900">대기실</th>
+                <th className="w-32 whitespace-nowrap border-b border-ink-200 p-2.5 font-bold text-ink-900">대기실</th>
                 {roles.map((r) => (
-                  <th key={r} className="border-b border-l border-cream-200 p-2 font-semibold text-ink-600">
+                  <th key={r} className="border-b border-l border-ink-200 p-2.5 font-semibold text-ink-700">
                     {r}
                   </th>
                 ))}
-                <th className="w-44 border-b border-l border-cream-200 p-2 font-semibold text-ink-600">전원 공지</th>
+                <th className="w-44 border-b border-l border-ink-200 p-2.5 font-semibold text-ink-700">전원 공지</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => (
-                <tr key={row.startsAtMs} className={doubled.some((d) => d.startsAtMs === row.startsAtMs) ? 'bg-amber-50/60' : ''}>
-                  <td className="whitespace-nowrap border-b border-cream-100 p-2 font-mono text-[11px] font-semibold text-ink-700">
+              {rows.map((row) => {
+                const dupHere = doubled.some((d) => d.startsAtMs === row.startsAtMs);
+                return (
+                <tr key={row.startsAtMs} className={dupHere ? 'bg-amber-50/60' : 'transition-colors hover:bg-cream-25'}>
+                  <td className="whitespace-nowrap border-b border-ink-100 p-2.5 font-mono text-[11px] font-semibold tabular-nums text-ink-700">
                     {formatTimeRange(row.startsAtMs, durationAt[row.startsAtMs] ?? 30)}
                   </td>
                   {roles.map((role) => (
-                    <td key={role} className="border-b border-l border-cream-100 p-1.5">
+                    <td key={role} className="border-b border-l border-ink-100 p-1.5">
                       {canManage ? (
                         <DutyCellPicker
                           cell={row.byDuty[role]}
@@ -180,9 +184,10 @@ export function DutyRoster({
                       )}
                     </td>
                   ))}
-                  <td className="border-b border-l border-cream-100 p-1.5">
+                  <td className="border-b border-l border-ink-100 p-1.5">
                     {canManage ? (
                       <input
+                        key={`${cohortId}-${row.startsAtMs}-${row.allNote ?? ''}`}
                         type="text"
                         defaultValue={row.allNote ?? ''}
                         placeholder="예: 전원 면접실 정비"
@@ -192,14 +197,15 @@ export function DutyRoster({
                           const v = e.target.value;
                           if ((row.allNote ?? '') !== v) save(row.startsAtMs, DUTY_ALL, null, v);
                         }}
-                        className="h-8 w-full rounded-lg border border-ink-200 px-2 text-xs"
+                        className="h-control-sm w-full rounded-lg border border-ink-200 bg-white px-2.5 text-xs text-ink-900 outline-none transition-colors placeholder:text-ink-400 focus:border-blue-500"
                       />
                     ) : (
                       <span className="text-ink-700">{row.allNote ?? ''}</span>
                     )}
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         }
@@ -209,10 +215,11 @@ export function DutyRoster({
           return (
             <RowCard
               key={row.startsAtMs}
-              title={<span className="font-mono text-[14px]">{timeLabel}</span>}
+              title={<span className="font-mono text-[14px] tabular-nums">{timeLabel}</span>}
               badge={
                 dupHere ? (
-                  <span className="shrink-0 whitespace-nowrap rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">
+                  <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700">
+                    <Icon name="alert" size={11} />
                     업무 겹침
                   </span>
                 ) : undefined
@@ -221,18 +228,14 @@ export function DutyRoster({
               {roles.map((role) =>
                 canManage ? (
                   <CardBlock key={role} label={role}>
-                    <Select
-                      value={row.byDuty[role]?.userId ?? ''}
-                      onChange={(e) => save(row.startsAtMs, role, e.target.value || null, null)}
-                      aria-label={`${timeLabel} ${role}`}
-                    >
-                      <option value="">—</option>
-                      {staffMembers.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name}
-                        </option>
-                      ))}
-                    </Select>
+                    <DutyCellPicker
+                      cell={row.byDuty[role]}
+                      staffMembers={staffMembers}
+                      label={`${timeLabel} ${role}`}
+                      mobile
+                      onPickUser={(userId) => save(row.startsAtMs, role, userId, null)}
+                      onPickName={(name) => save(row.startsAtMs, role, null, null, name)}
+                    />
                   </CardBlock>
                 ) : (
                   <CardField key={role} label={role}>
@@ -243,6 +246,7 @@ export function DutyRoster({
               {canManage ? (
                 <CardBlock label="전원 공지">
                   <input
+                    key={`m-${cohortId}-${row.startsAtMs}-${row.allNote ?? ''}`}
                     type="text"
                     defaultValue={row.allNote ?? ''}
                     placeholder="예: 전원 면접실 정비"
@@ -251,7 +255,7 @@ export function DutyRoster({
                       const v = e.target.value;
                       if ((row.allNote ?? '') !== v) save(row.startsAtMs, DUTY_ALL, null, v);
                     }}
-                    className="min-h-tap w-full rounded-xl border-[1.5px] border-ink-200 px-3.5 text-[13px] outline-none focus:border-blue-500"
+                    className="min-h-tap w-full rounded-xl border-[1.5px] border-ink-200 bg-white px-3.5 text-[13px] text-ink-900 outline-none transition-colors placeholder:text-ink-400 focus:border-blue-500"
                   />
                 </CardBlock>
               ) : (
@@ -262,9 +266,11 @@ export function DutyRoster({
         })}
       />
 
-      <div className="flex items-center justify-between">
-        <StatusMessage text={message} />
-        {saving && <span className="text-xs text-ink-400">저장 중…</span>}
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <StatusMessage text={message} />
+        </div>
+        {saving && <span className="shrink-0 text-xs font-medium text-ink-500">저장 중…</span>}
       </div>
     </Card>
   );
@@ -281,12 +287,14 @@ function DutyCellPicker({
   cell,
   staffMembers,
   label,
+  mobile = false,
   onPickUser,
   onPickName,
 }: {
   cell?: { userId: string | null; userName: string | null };
   staffMembers: { id: string; name: string }[];
   label: string;
+  mobile?: boolean;
   onPickUser: (userId: string | null) => void;
   onPickName: (name: string) => void;
 }) {
@@ -302,6 +310,7 @@ function DutyCellPicker({
         onBlur={() => {
           setTyping(false);
           if (draft.trim()) onPickName(draft.trim());
+          else if (!cell?.userId && cell?.userName) onPickUser(null);
           setDraft('');
         }}
         onKeyDown={(e) => {
@@ -312,9 +321,11 @@ function DutyCellPicker({
           }
         }}
         maxLength={40}
-        placeholder="이름"
+        placeholder="이름 (비우면 해제)"
         aria-label={`${label} 이름 직접 입력`}
-        className="w-full rounded-md border border-coral-400 px-1 py-0.5 text-[11px] outline-none"
+        className={`w-full rounded-lg border-[1.5px] border-blue-500 bg-white outline-none ${
+          mobile ? 'min-h-tap px-3 text-[13px]' : 'h-control-sm px-2 text-xs'
+        }`}
       />
     );
   }
@@ -328,24 +339,26 @@ function DutyCellPicker({
           setDraft(cell.userName ?? '');
           setTyping(true);
         }}
-        title="계정 없이 이름만 — 누르면 고칩니다"
-        className="w-full rounded-md bg-cream-100 px-1 py-0.5 text-left text-[11px] font-semibold text-ink-700 hover:bg-cream-200"
+        title="계정 없이 이름만 — 누르면 수정하거나 비울 수 있습니다"
+        className={`flex w-full items-center justify-between gap-2 rounded-lg border border-ink-200 bg-cream-100 text-left font-semibold text-ink-700 transition-colors hover:bg-cream-200 ${
+          mobile ? 'min-h-tap px-3 text-[13px]' : 'h-control-sm px-2 text-xs'
+        }`}
       >
-        {cell.userName}
+        <span className="truncate">{cell.userName}</span>
+        <span className="shrink-0 text-[10px] font-medium text-ink-500">수정</span>
       </button>
     );
   }
 
   return (
     <Select
-      uiSize="sm"
+      uiSize={mobile ? 'md' : 'sm'}
       value={cell?.userId ?? ''}
       onChange={(e) => {
         if (e.target.value === '__NAME__') setTyping(true);
         else onPickUser(e.target.value || null);
       }}
       aria-label={label}
-      className="w-full"
     >
       <option value="">—</option>
       {staffMembers.map((s) => (

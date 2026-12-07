@@ -13,8 +13,9 @@ export const dynamic = 'force-dynamic';
 export default async function CalendarPage() {
   const actor = await requireActiveActor();
   // 버튼을 숨기는 것은 권한이 아니다(규칙 #6) — 실제 검증은 API·서비스가 한다. 이건 표시용일 뿐이다.
+  // PC 에서는 왼쪽 달력 + 오른쪽 일정 상세/편집 2단으로 나란히 놓으므로 wide(1400px) 셸을 쓴다.
   return (
-    <ConsoleShell actor={actor}>
+    <ConsoleShell actor={actor} wide>
       <CalendarPanel canEdit={isPrivileged(actor.role)} manager={isStaffPlus(actor.role)} />
     </ConsoleShell>
   );

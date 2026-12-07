@@ -16,7 +16,7 @@
 // 태블릿에서는 아예 안 된다. 타이핑과 고르기-누르기가 더 빠르고 덜 틀린다.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@/components/icon';
-import { Input, SecondaryButton, Select } from '@/components/ui';
+import { EmptyState, Input } from '@/components/ui';
 import { slotPlaceLabel } from '@/recruit/display';
 import { formatTimeRange } from '@/recruit/timetable';
 import { matchesTeamFilter } from '@/recruit/team-filter';
@@ -224,7 +224,7 @@ export function AssignBoard({
   return (
     <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
       {/* ── 미배정 명단 ─────────────────────────────────────────── */}
-      <div className="flex max-h-[70vh] flex-col gap-2 rounded-xl border border-cream-200 bg-cream-25 p-3">
+      <div className="flex max-h-[70vh] flex-col gap-2 rounded-xl border border-ink-200 bg-cream-25 p-3">
         {/* 이 보드는 **고르기 → 앉히기** 두 동작이 전부인데, 예전에는 그 사실이 사람을 고른 뒤에야
             회색 글씨로 나타났다. 처음 여는 사람은 왼쪽 이름을 눌러도 아무 일이 안 일어나는 것처럼
             보여서 손이 멈춘다. 두 단계를 **늘 그려 두고 지금 단계만 불을 켠다.** */}
@@ -236,12 +236,12 @@ export function AssignBoard({
             <li
               key={st.n}
               className={`flex flex-1 items-center gap-1 rounded-lg px-2 py-1.5 ${
-                st.on ? 'bg-coral-500 text-white' : 'bg-white text-ink-400'
+                st.on ? 'bg-coral-500 text-white' : 'bg-white text-ink-500'
               }`}
             >
               <span
                 className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] ${
-                  st.on ? 'bg-white text-coral-600' : 'bg-cream-200 text-ink-400'
+                  st.on ? 'bg-white text-coral-600' : 'bg-cream-200 text-ink-500'
                 }`}
               >
                 {st.n}
@@ -252,7 +252,7 @@ export function AssignBoard({
         </ol>
 
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold text-ink-900">미배정 {pool.length}명</span>
+          <span className="text-xs font-bold tabular-nums text-ink-900">미배정 {pool.length}명</span>
           {selected.size > 0 && (
             <button
               type="button"
@@ -260,7 +260,7 @@ export function AssignBoard({
                 setSelected(new Set());
                 setAnchor(null);
               }}
-              className="text-[11px] font-semibold text-ink-500 hover:underline"
+              className="text-[11px] font-semibold text-ink-500 hover:text-ink-900 hover:underline"
             >
               선택 해제
             </button>
@@ -275,23 +275,32 @@ export function AssignBoard({
           aria-label="미배정 지원자 검색"
         />
         {pool.length > 0 && (
-          <SecondaryButton
+          <button
             type="button"
             onClick={() => {
               setSelected(new Set(pool.map((a) => a.id)));
               setAnchor(null);
             }}
-            className="h-7 text-[11px]"
+            className="inline-flex h-8 w-full items-center justify-center rounded-lg border border-ink-300 bg-white px-2.5 text-xs font-semibold tabular-nums text-ink-700 transition-colors hover:bg-cream-50 active:bg-cream-100"
           >
             보이는 {pool.length}명 모두 선택
-          </SecondaryButton>
+          </button>
         )}
 
         <div className="min-h-0 flex-1 space-y-1 overflow-y-auto">
           {pool.length === 0 ? (
-            <p className="py-8 text-center text-xs text-ink-400">
-              {applicants.some((a) => !a.slotId) ? '조건에 맞는 사람이 없습니다.' : '전원 배정 완료 🎉'}
-            </p>
+            <div className="flex flex-col items-center justify-center gap-1.5 py-8 text-center text-xs text-ink-500">
+              {applicants.some((a) => !a.slotId) ? (
+                <span>조건에 맞는 사람이 없습니다.</span>
+              ) : (
+                <>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-success-100 text-success-700">
+                    <Icon name="check" size={16} />
+                  </span>
+                  <span className="font-semibold text-ink-700">전원 배정 완료</span>
+                </>
+              )}
+            </div>
           ) : (
             pool.map((a) => {
               const on = selected.has(a.id);
@@ -299,13 +308,14 @@ export function AssignBoard({
                 <button
                   key={a.id}
                   type="button"
+                  aria-pressed={on}
                   onClick={(e) => toggle(a.id, e.shiftKey)}
-                  className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors ${
+                  className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
                     on ? 'bg-coral-500 text-white' : 'bg-white text-ink-900 hover:bg-cream-100'
                   }`}
                 >
                   <span className="truncate font-semibold">{a.name}</span>
-                  <span className={`shrink-0 text-[10px] ${on ? 'text-white/80' : 'text-ink-400'}`}>
+                  <span className={`shrink-0 text-[11px] ${on ? 'text-white/85' : 'text-ink-500'}`}>
                     {a.remoteInterviewWish ? '비대면' : a.assignedTeam || a.wishTeam1 || ''}
                   </span>
                 </button>
@@ -314,9 +324,9 @@ export function AssignBoard({
           )}
         </div>
 
-        <p className="rounded-lg bg-white px-2 py-1.5 text-[11px] text-ink-500">
+        <p className="rounded-lg border border-ink-100 bg-white px-2.5 py-1.5 text-[11px] text-ink-500">
           {selected.size > 0 ? (
-            <strong className="text-coral-700">{selected.size}명 선택됨 — 오른쪽 표에서 앉힐 줄을 누르세요.</strong>
+            <strong className="text-coral-700">{selected.size}명 선택됨 — 오른쪽 표에서 앉힐 줄을 눌러 주세요.</strong>
           ) : (
             <>여러 명을 눌러 한 번에 앉힐 수 있습니다. <strong>Shift</strong> 로 범위 선택.</>
           )}
@@ -326,17 +336,20 @@ export function AssignBoard({
       {/* ── 시간표 ──────────────────────────────────────────────── */}
       <div className="max-h-[70vh] space-y-4 overflow-y-auto">
         {panels.length === 0 && (
-          <p className="py-16 text-center text-sm text-ink-400">
-            아직 만든 조가 없습니다. 위에서 조를 먼저 만들어 주세요.
-          </p>
+          <EmptyState
+            plain
+            icon="calendar"
+            title="아직 만든 조가 없어요"
+            description="위 '1. 조 만들기'에서 먼저 조를 만들어 주세요."
+          />
         )}
         {panels.map((panel) => (
-          <div key={panel.name} className="overflow-hidden rounded-xl border border-cream-200">
-            <div className="flex items-center justify-between gap-2 bg-cream-100 px-3 py-2">
+          <div key={panel.name} className="overflow-hidden rounded-xl border border-ink-200 bg-white">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-100 bg-cream-100 px-3 py-2">
               <span className="text-xs font-bold text-ink-900">
                 {panel.name}
                 {/* 조마다 몇 명이 들어갔는지 — 조 사이의 쏠림은 여기서만 보인다. */}
-                <span className="ml-1.5 rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-ink-500">
+                <span className="ml-1.5 rounded bg-white px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-ink-700">
                   {panel.slots.reduce((n, sl) => n + (assignedBySlot.get(sl.id)?.length ?? 0), 0)}명
                 </span>
               </span>
@@ -344,16 +357,17 @@ export function AssignBoard({
                 {panel.slots[0] ? slotPlaceLabel(panel.slots[0]) : ''}
               </span>
             </div>
-            <table className="w-full table-fixed text-left text-xs">
-              <thead className="bg-cream-50 text-[10px] font-bold text-ink-500">
+            <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] table-fixed text-left text-xs">
+              <thead className="bg-cream-50 text-[11px] font-bold text-ink-500">
                 <tr>
                   <th className="w-28 p-2">시간</th>
-                  <th className="w-40 p-2">면접관</th>
+                  <th className="w-44 p-2">면접관</th>
                   <th className="p-2">면접자</th>
-                  <th className="w-32 p-2">비고 · 예비석</th>
+                  <th className="w-36 p-2">비고 · 예비석</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-cream-100">
+              <tbody className="divide-y divide-ink-100">
                 {panel.slots.map((slot, idx) => {
                   const seated = assignedBySlot.get(slot.id) ?? [];
                   const interviewers = interviewersBySlot[slot.id] ?? [];
@@ -370,15 +384,15 @@ export function AssignBoard({
                       }
                       // 사람을 고른 동안에는 **줄 전체가 놓을 자리**라는 것이 보여야 한다.
                       // 예전에는 시간 칸에만 hover 색이 있어서, 표 어디를 눌러야 하는지 알 수 없었다.
-                      className={`group ${filling ? 'bg-blue-50' : canPlace ? 'cursor-pointer hover:bg-coral-50' : ''}`}
+                      className={`group transition-colors ${filling ? 'bg-blue-50' : canPlace ? 'cursor-pointer hover:bg-coral-50' : 'hover:bg-cream-25'}`}
                     >
                       <td className="p-2 align-top" onClick={() => canPlace && place(slot.id)}>
-                        <span className="block font-bold text-ink-900">
+                        <span className="block font-mono font-bold tabular-nums text-ink-900">
                           {formatTimeRange(new Date(slot.startsAt).getTime(), slot.durationMin ?? 30)}
                         </span>
                         <span className="mt-0.5 flex items-center gap-1.5">
                           {/* 몇 명이 앉았는지 줄마다 보인다 — 예전에는 이름을 세어야 알 수 있었다. */}
-                          <span className={`text-[10px] font-bold ${seated.length === 0 ? 'text-ink-300' : 'text-ink-500'}`}>
+                          <span className={`text-[11px] font-bold tabular-nums ${seated.length === 0 ? 'text-ink-400' : 'text-ink-500'}`}>
                             {seated.length}명
                           </span>
                           {canManage && (
@@ -390,9 +404,9 @@ export function AssignBoard({
                               }}
                               title="이 시간대 줄을 지웁니다"
                               aria-label="이 줄 삭제"
-                              className="rounded px-1 text-[10px] font-bold text-ink-300 opacity-0 transition-opacity hover:bg-coral-100 hover:text-coral-700 focus:opacity-100 group-hover:opacity-100"
+                              className="inline-flex h-5 w-5 items-center justify-center rounded text-ink-400 opacity-70 transition-all hover:bg-coral-100 hover:text-coral-700 focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
                             >
-                              ✕
+                              <Icon name="x" size={11} />
                             </button>
                           )}
                         </span>
@@ -422,7 +436,7 @@ export function AssignBoard({
                         )}
                         {/* 끄는 동안 몇 칸이 물드는지 숫자로 — 손을 떼고 나서야 아는 것은 되돌릴 거리다. */}
                         {filling && fill && fill.fromIdx !== fill.toIdx && (
-                          <span className="absolute right-1 top-1 rounded bg-blue-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                          <span className="absolute right-1 top-1 rounded bg-blue-600 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">
                             {Math.abs(fill.toIdx - fill.fromIdx) + 1}칸
                           </span>
                         )}
@@ -441,9 +455,9 @@ export function AssignBoard({
                             >
                               {a.name}
                               {a.remoteInterviewWish && !slot.isRemote && (
-                                <Icon name="alert" size={10} className="inline text-amber-600" />
+                                <Icon name="alert" size={11} className="inline text-amber-600" />
                               )}
-                              <span className="text-ink-400">✕</span>
+                              <Icon name="x" size={10} className="opacity-60" />
                             </button>
                           ))}
 
@@ -453,7 +467,7 @@ export function AssignBoard({
                               onClick={() => place(slot.id)}
                               className={`inline-flex items-center gap-1 rounded-md border border-dashed px-2 py-0.5 text-[11px] font-bold transition-colors ${
                                 mismatch
-                                  ? 'border-amber-400 bg-amber-50 text-amber-700 hover:bg-amber-100'
+                                  ? 'border-amber-500 bg-amber-50 text-amber-700 hover:bg-amber-100'
                                   : 'border-coral-300 bg-coral-50 text-coral-700 hover:bg-coral-100'
                               }`}
                             >
@@ -485,6 +499,7 @@ export function AssignBoard({
                 })}
               </tbody>
             </table>
+            </div>
           </div>
         ))}
       </div>
@@ -553,12 +568,12 @@ function SeatInput({
         }}
         placeholder="+ 이름"
         aria-label="이름을 쳐서 배정"
-        className="h-6 w-20 rounded-md border border-dashed border-ink-300 bg-cream-50 px-1.5 text-[11px] outline-none focus:w-28 focus:border-solid focus:border-coral-400 focus:bg-white"
+        className="h-7 w-20 rounded-md border border-dashed border-ink-300 bg-cream-50 px-1.5 text-[11px] outline-none transition-all focus:w-28 focus:border-solid focus:border-blue-500 focus:bg-white"
       />
       {open && q.trim() !== '' && (
-        <ul className="absolute left-0 top-7 z-20 max-h-52 w-52 overflow-y-auto rounded-lg border border-cream-200 bg-white py-1 shadow-card">
+        <ul className="absolute left-0 top-8 z-20 max-h-52 w-52 overflow-y-auto rounded-lg border border-ink-200 bg-white py-1 shadow-raised">
           {matches.length === 0 && (
-            <li className="px-2 py-1.5 text-[11px] text-ink-400">명단에 없는 이름입니다.</li>
+            <li className="px-2.5 py-1.5 text-[11px] text-ink-500">명단에 없는 이름입니다.</li>
           )}
           {matches.map((c, i) => (
             <li key={c.id}>
@@ -636,12 +651,12 @@ function InterviewerCell({
           }`}
         >
           {i.name}
-          {canManage && <span className="opacity-50">✕</span>}
+          {canManage && <Icon name="x" size={10} className="opacity-60" />}
         </button>
       ))}
 
       {canManage && !typing && (
-        <Select
+        <select
           value=""
           onChange={(e) => {
             const v = e.target.value;
@@ -649,7 +664,7 @@ function InterviewerCell({
             else if (v) onSet([...current, { userId: v }]);
           }}
           // 20px 짜리 '+' 는 무엇을 고르는 칸인지 알 수 없었다. 칩과 같은 높이로 키우고 이름을 적는다.
-          className="h-6 w-[86px] border-dashed border-ink-300 bg-cream-50 px-1.5 text-[11px]"
+          className="h-7 w-[92px] rounded-md border border-dashed border-ink-300 bg-cream-50 px-1.5 text-[11px] font-medium text-ink-700 outline-none transition-colors hover:border-ink-400 focus:border-solid focus:border-blue-500 focus:bg-white"
           aria-label="면접관 추가"
         >
           <option value="">+ 면접관</option>
@@ -661,7 +676,7 @@ function InterviewerCell({
               </option>
             ))}
           <option value="__NAME__">이름 직접 입력…</option>
-        </Select>
+        </select>
       )}
 
       {canManage && typing && (
@@ -680,11 +695,11 @@ function InterviewerCell({
           maxLength={40}
           placeholder="이름"
           aria-label="면접관 이름 직접 입력"
-          className="h-5 w-20 rounded-md border border-coral-400 px-1 text-[10px] outline-none"
+          className="h-7 w-24 rounded-md border border-blue-500 bg-white px-1.5 text-[11px] outline-none"
         />
       )}
 
-      {interviewers.length === 0 && <span className="text-[10px] text-amber-600">없음</span>}
+      {interviewers.length === 0 && <span className="text-[11px] font-semibold text-amber-700">없음</span>}
     </div>
   );
 }
@@ -730,7 +745,7 @@ function NoteCell({
       placeholder="예비석·정비 메모"
       aria-label="비고"
       // 투명 테두리 + placeholder '—' 는 '읽는 칸'으로 보였다. 점선을 늘 그려 둔다.
-      className="w-full rounded-md border border-dashed border-cream-300 bg-transparent px-1.5 py-1 text-[11px] text-ink-700 outline-none hover:border-ink-300 focus:border-solid focus:border-coral-400 focus:bg-white"
+      className="w-full rounded-md border border-dashed border-ink-300 bg-transparent px-1.5 py-1 text-[11px] text-ink-700 outline-none transition-colors hover:border-ink-400 focus:border-solid focus:border-blue-500 focus:bg-white"
     />
   );
 }

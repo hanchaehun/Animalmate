@@ -1,7 +1,8 @@
 'use client';
 import { useState } from 'react';
 import { apiPost, errorMessage } from '@/lib/api';
-import { Button, Card, ErrorText, Field, InfoText, Input } from '@/components/ui';
+import { Button, Card, ErrorText, Field, InfoText, Input, SecondaryButton } from '@/components/ui';
+import { Icon } from '@/components/icon';
 
 /**
  * 홈 바로가기 주소 설정 — 구글 드라이브 · 건의함 · 신고함.
@@ -31,13 +32,13 @@ const FIELDS: { key: Key; label: string; hint: string; placeholder: string }[] =
   {
     key: 'suggestUrl',
     label: '건의함 주소',
-    hint: '구글 폼 주소를 넣으면 홈에 바로가기가 생겨요. 부원에게도 보입니다.',
+    hint: '구글 폼 주소를 넣으면 홈에 바로가기가 생겨요. 부원에게도 보여요.',
     placeholder: 'https://forms.gle/...',
   },
   {
     key: 'reportUrl',
     label: '신고함 주소',
-    hint: '구글 폼 주소를 넣으면 홈에 바로가기가 생겨요. 부원에게도 보입니다.',
+    hint: '구글 폼 주소를 넣으면 홈에 바로가기가 생겨요. 부원에게도 보여요.',
     placeholder: 'https://forms.gle/...',
   },
 ];
@@ -79,8 +80,8 @@ export function DriveLinkPanel({ initial }: { initial: Links }) {
 
   return (
     <Card className="space-y-4 p-5 sm:p-6">
-      <div>
-        <h2 className="text-[17px] font-bold text-ink-900">홈 바로가기 주소</h2>
+      <div className="space-y-1">
+        <h2 className="text-lg font-bold text-ink-900">홈 바로가기 주소</h2>
         <InfoText>
           홈 화면 아래쪽 바로가기 카드가 여기로 연결돼요. 기수마다 새로 만들면 이 주소만 바꿔 주세요.
           비워 두면 그 카드는 홈에서 사라져요.
@@ -90,6 +91,11 @@ export function DriveLinkPanel({ initial }: { initial: Links }) {
       {FIELDS.map((f) => (
         <Field key={f.key} label={f.label} hint={f.hint}>
           <Input
+            type="url"
+            inputMode="url"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             value={values[f.key]}
             onChange={(e) => {
               setValues((v) => ({ ...v, [f.key]: e.target.value }));
@@ -101,21 +107,39 @@ export function DriveLinkPanel({ initial }: { initial: Links }) {
       ))}
 
       <ErrorText>{error}</ErrorText>
-      {done ? <p className="text-[13px] font-semibold text-success">저장했어요. 홈에서 바로 반영돼요.</p> : null}
+      {done ? (
+        <p role="status" className="flex items-center gap-1.5 text-[13px] font-semibold text-success-700">
+          <Icon name="check" size={15} />
+          저장했어요. 홈에서 바로 반영돼요.
+        </p>
+      ) : null}
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <Button disabled={busy || !dirty} onClick={save}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" disabled={busy || !dirty} onClick={save}>
           {busy ? '저장 중…' : '저장'}
         </Button>
+        {dirty ? (
+          <SecondaryButton
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setValues(saved);
+              setError('');
+            }}
+          >
+            되돌리기
+          </SecondaryButton>
+        ) : null}
         {FIELDS.filter((f) => saved[f.key]).map((f) => (
           <a
             key={f.key}
             href={saved[f.key]}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[13px] text-ink-500 underline"
+            className="inline-flex min-h-tap items-center gap-1 rounded-xl px-2.5 text-[13px] font-medium text-ink-500 no-underline transition-colors hover:bg-cream-50 hover:text-blue-700 hover:underline"
           >
             {f.label.replace(' 주소', '')} 열어 보기
+            <Icon name="external" size={13} />
           </a>
         ))}
       </div>

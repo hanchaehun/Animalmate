@@ -19,8 +19,8 @@ export default async function GuidesPage() {
 
   return (
     <ConsoleShell actor={actor}>
-      <div className="mx-auto max-w-[760px] space-y-4">
-        <div>
+      <div className="mx-auto max-w-[760px] space-y-5">
+        <div className="space-y-1">
           <h1 className="text-[22px] font-bold text-ink-900">{BOARD_CHECKLIST.title}</h1>
           <InfoText>{BOARD_CHECKLIST.summary}</InfoText>
         </div>

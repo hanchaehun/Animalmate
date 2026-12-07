@@ -16,18 +16,22 @@ import {
 import type { ApplicantAggregate } from '@/recruit/aggregate';
 import { formatScore } from '@/recruit/display';
 import { coercePublicSwitches, isScheduleSwitchLocked } from '@/recruit/public-switch-rules';
+import { Modal } from '@/components/modal';
 import { RecruitNav } from '@/components/recruit-nav';
+import { Toast } from '@/components/toast';
 import {
   Button,
   Card,
   CardField,
   DangerButton,
+  EmptyState,
   Field,
   Input,
   RowCard,
   SecondaryButton,
   StatusMessage,
   TableCards,
+  TableSkeleton,
   TeamOptions,
   ToolbarSelect,
 } from '@/components/ui';
@@ -73,7 +77,9 @@ export function RecruitFinalPanel({ role }: { role: Role }) {
   const [purgeError, setPurgeError] = useState('');
 
   const [loading, setLoading] = useState(false);
+  const [fetching, setFetching] = useState(true);
   const [message, setMessage] = useState('');
+  const [toast, setToast] = useState('');
 
   const fetchCohorts = useCallback(async () => {
     try {
@@ -82,6 +88,8 @@ export function RecruitFinalPanel({ role }: { role: Role }) {
       if (data.cohorts && data.cohorts.length > 0) {
         setCohorts(data.cohorts);
         setSelectedCohortId(data.cohorts[0].id);
+      } else {
+        setFetching(false);
       }
     } finally {
       setCohortsLoading(false);
@@ -89,20 +97,27 @@ export function RecruitFinalPanel({ role }: { role: Role }) {
   }, []);
 
   const fetchCohortAndApplicants = useCallback(async () => {
-    // 서로 독립인 세 요청을 차례로 기다리면 배포 환경에서 1.5초가 그냥 지나간다.
-    const [cRes, appRes, scoreRes] = await Promise.all([
-      fetch(`/api/recruit/cohorts/${selectedCohortId}`),
-      fetch(`/api/recruit/applicants?cohortId=${selectedCohortId}&slim=1`),
-      fetch(`/api/recruit/scores?cohortId=${selectedCohortId}`),
-    ]);
-    const [cData, appData, scoreData] = await Promise.all([cRes.json(), appRes.json(), scoreRes.json()]);
+    setFetching(true);
+    try {
+      // 서로 독립인 세 요청을 차례로 기다리면 배포 환경에서 1.5초가 그냥 지나간다.
+      const [cRes, appRes, scoreRes] = await Promise.all([
+        fetch(`/api/recruit/cohorts/${selectedCohortId}`),
+        fetch(`/api/recruit/applicants?cohortId=${selectedCohortId}&slim=1`),
+        fetch(`/api/recruit/scores?cohortId=${selectedCohortId}`),
+      ]);
+      const [cData, appData, scoreData] = await Promise.all([cRes.json(), appRes.json(), scoreRes.json()]);
 
-    if (cData.cohort) {
-      setSchedulePublic(cData.cohort.schedulePublic);
-      setResultPublic(cData.cohort.resultPublic);
+      if (cData.cohort) {
+        setSchedulePublic(cData.cohort.schedulePublic);
+        setResultPublic(cData.cohort.resultPublic);
+      }
+      if (appData.applicants) setApplicants(appData.applicants);
+      if (scoreData.aggregations) setAggregations(scoreData.aggregations);
+    } catch {
+      setMessage('❌ 최종 결정 자료를 불러오지 못했습니다. 새로고침해 주세요.');
+    } finally {
+      setFetching(false);
     }
-    if (appData.applicants) setApplicants(appData.applicants);
-    if (scoreData.aggregations) setAggregations(scoreData.aggregations);
   }, [selectedCohortId]);
 
   useEffect(() => {
@@ -133,11 +148,12 @@ export function RecruitFinalPanel({ role }: { role: Role }) {
       if (res.ok) {
         setSchedulePublic(newSchedule);
         setResultPublic(newResult);
-        setMessage(
-          alsoTurnedOnSchedule
-            ? '✅ 공개 스위치 설정이 변경되었습니다. 최종 결과를 공개하므로 면접 일정/링크 공개도 함께 켰습니다.'
-            : '✅ 공개 스위치 설정이 변경되었습니다.'
-        );
+        if (alsoTurnedOnSchedule) {
+          setMessage('✅ 지원자 공개 설정을 변경했습니다. 최종 결과를 공개하므로 면접 일정/링크 공개도 함께 켰습니다.');
+        } else {
+          setMessage('');
+          setToast('지원자 공개 설정을 저장했어요.');
+        }
       } else {
         // 실패를 알리지 않으면 스위치가 그대로 있는 이유를 알 수 없다.
         setMessage(`❌ ${data.message || data.error || '공개 설정을 변경하지 못했습니다.'}`);
@@ -190,7 +206,8 @@ export function RecruitFinalPanel({ role }: { role: Role }) {
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        setMessage(`✅ 모집 종료 데이터(지원서, 채점기록, 개인메모)가 일괄 파기 완료되었습니다.`);
+        setMessage('');
+        setToast('지원자 데이터 파기를 완료했어요.');
         closePurgeModal();
         await fetchCohortAndApplicants();
       } else {
@@ -276,7 +293,7 @@ export function RecruitFinalPanel({ role }: { role: Role }) {
    * 발표되는 것보다, 다시 눌러서 처음부터 다시 시도하는 편이 안전하다.
    */
   const handleConfirmFinal = async () => {
-    if (decidableTotal === 0 || summary.moveTeamUnset.length > 0) return;
+    if (selectedTeam !== ALL_TEAMS_FILTER || decidableTotal === 0 || summary.moveTeamUnset.length > 0) return;
     if (
       !confirm(
         `최종 합격 ${summary.pass.length}명 · 최종 불합격 ${summary.fail.length}명을 확정합니다.\n\n` +
@@ -325,10 +342,12 @@ export function RecruitFinalPanel({ role }: { role: Role }) {
       }
 
       const note = [pass.note, fail.note].filter(Boolean).join(', ');
-      setMessage(
-        `✅ 최종 합격 ${pass.updated}명 · 최종 불합격 ${fail.updated}명을 확정했습니다.` +
-          (note ? ` (제외: ${note})` : '')
-      );
+      if (note) {
+        setMessage(`✅ 최종 합격 ${pass.updated}명 · 최종 불합격 ${fail.updated}명을 확정했습니다. (제외: ${note})`);
+      } else {
+        setMessage('');
+        setToast(`최종 합격 ${pass.updated}명 · 불합격 ${fail.updated}명을 확정했어요.`);
+      }
       await fetchCohortAndApplicants();
     } finally {
       setLoading(false);
@@ -338,20 +357,23 @@ export function RecruitFinalPanel({ role }: { role: Role }) {
   // 면접 공개를 끔 수 없는 상태(= 결과 공개 중 + 면접도 공개 중)인가. 0번 화면과 같은 규칙을 쓴다.
   const scheduleSwitchLocked = isScheduleSwitchLocked({ schedulePublic, resultPublic });
 
-  const confirmDisabled = loading || decidableTotal === 0 || summary.moveTeamUnset.length > 0;
+  const confirmDisabled =
+    loading || fetching || selectedTeam !== ALL_TEAMS_FILTER || decidableTotal === 0 || summary.moveTeamUnset.length > 0;
   const confirmLabel =
     decidableTotal === 0
       ? '확정할 사람이 없습니다'
-      : summary.moveTeamUnset.length > 0
-        ? `팀 미정 ${summary.moveTeamUnset.length}명부터 정리하세요`
-        : `최종 합격 ${summary.pass.length}명 · 불합격 ${summary.fail.length}명 확정`;
+      : selectedTeam !== ALL_TEAMS_FILTER
+        ? '팀 필터를 전체로 맞춰 주세요'
+        : summary.moveTeamUnset.length > 0
+          ? `팀 미정 ${summary.moveTeamUnset.length}명부터 정리하세요`
+          : `최종 합격 ${summary.pass.length}명 · 불합격 ${summary.fail.length}명 확정`;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-[24px] font-bold text-ink-900">6. 최종 결정 및 데이터 관리 (회장단)</h1>
+            <h1 className="text-[22px] font-bold text-ink-900">6. 최종 결정 및 데이터 관리 (회장단)</h1>
             <HelpButton screen="recruit-final" />
           </div>
           <p className="mt-1 text-sm text-ink-500">
@@ -388,49 +410,54 @@ export function RecruitFinalPanel({ role }: { role: Role }) {
           바로 옆의 파기 버튼을 누를 자리에 두면 안 된다. */}
       <Card className="space-y-3">
         <div>
-          <h2 className="text-sm font-bold text-ink-900">지원자 공개 설정</h2>
+          <h2 className="text-base font-bold text-ink-900">지원자 공개 설정</h2>
           <p className="mt-1 text-xs text-ink-500">
             켜면 지원자가 <strong>/recruit</strong> 조회에서 바로 볼 수 있습니다. 끄면 결과를 알 수 없습니다.
           </p>
-          <p className="mt-1 text-[11px] text-ink-500">
+          <p className="mt-1 text-xs text-ink-500">
             최종 결과를 켜면 <strong>면접 일정/링크 공개도 함께 켜지고</strong>, 결과를 다시 끄기 전까지는
             끌 수 없습니다.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-4">
           {/* 공개 스위치 두 개는 문구가 길다. 좁으면 세로로 쌓고, 가운데 구분선은 그때 감춘다. */}
-          <div className="flex flex-col gap-2 rounded-2xl border border-cream-200 bg-cream-50 p-3 px-5 sm:flex-row sm:items-center sm:gap-6">
+          <div className="flex flex-col gap-2 rounded-2xl border border-ink-200 bg-cream-50 px-5 py-3 sm:flex-row sm:items-center sm:gap-6">
             {/* 결과 공개 중에는 잠긴다 — [면접 비공개 + 결과 공개] 조합에서는 최종 결과가 없는
                 지원자(서류 불합격·면접 불참)가 조회 화면에서 "심사 중"으로 보인다. */}
             <label
-              className={`flex min-h-tap items-center gap-2.5 font-bold text-xs text-ink-900 ${
-                scheduleSwitchLocked ? 'cursor-not-allowed' : 'cursor-pointer'
+              className={`flex min-h-tap items-center gap-2.5 text-[13px] font-semibold text-ink-900 ${
+                scheduleSwitchLocked || loading || fetching || !selectedCohortId ? 'cursor-not-allowed' : 'cursor-pointer'
               }`}
               title={scheduleSwitchLocked ? '최종 합격 결과를 공개하는 동안에는 끌 수 없습니다.' : undefined}
             >
               <input
                 type="checkbox"
                 checked={schedulePublic}
-                disabled={scheduleSwitchLocked}
+                disabled={loading || fetching || !selectedCohortId || scheduleSwitchLocked}
                 onChange={(e) => handleUpdateSwitches(e.target.checked, resultPublic)}
                 className="h-5 w-5 rounded border-ink-300 text-blue-600 focus:ring-blue-500 disabled:opacity-60"
               />
               <span>면접 일정/링크 지원자 공개</span>
               {scheduleSwitchLocked && (
-                <span className="rounded-full bg-cream-200 px-2 py-0.5 text-[10px] font-semibold text-ink-600">
+                <span className="rounded-full bg-cream-200 px-2 py-0.5 text-[11px] font-semibold text-ink-700">
                   결과 공개 중 — 끌 수 없음
                 </span>
               )}
             </label>
 
-            <div className="hidden h-4 w-px bg-cream-200 sm:block" />
+            <div className="hidden h-4 w-px bg-ink-200 sm:block" />
 
-            <label className="flex min-h-tap items-center gap-2.5 cursor-pointer font-bold text-xs text-ink-900">
+            <label
+              className={`flex min-h-tap items-center gap-2.5 text-[13px] font-semibold text-ink-900 ${
+                loading || fetching || !selectedCohortId ? 'cursor-not-allowed' : 'cursor-pointer'
+              }`}
+            >
               <input
                 type="checkbox"
                 checked={resultPublic}
+                disabled={loading || fetching || !selectedCohortId}
                 onChange={(e) => handleUpdateSwitches(schedulePublic, e.target.checked)}
-                className="h-5 w-5 rounded border-ink-300 text-blue-600 focus:ring-blue-500"
+                className="h-5 w-5 rounded border-ink-300 text-blue-600 focus:ring-blue-500 disabled:opacity-60"
               />
               <span>최종 합격 결과 지원자 공개</span>
             </label>
@@ -442,16 +469,16 @@ export function RecruitFinalPanel({ role }: { role: Role }) {
 
       {/* 최종 결정 확정 카드 */}
       <Card className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-cream-200 pb-3">
-          <span className="text-sm font-bold text-ink-900">
-            최종 결정
-            <span className="ml-2 inline-block rounded-md bg-success-100 px-2 py-0.5 text-[11px] font-bold text-success-700">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-100 pb-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-base font-bold text-ink-900">최종 결정</h2>
+            <span className="inline-block rounded-md bg-success-100 px-2 py-0.5 text-[11px] font-bold tabular-nums text-success-700">
               합격 예정 {summary.pass.length}명
             </span>
-            <span className="ml-1 inline-block rounded-md bg-coral-100 px-2 py-0.5 text-[11px] font-bold text-coral-700">
+            <span className="inline-block rounded-md bg-coral-100 px-2 py-0.5 text-[11px] font-bold tabular-nums text-coral-700">
               불합격 예정 {summary.fail.length}명
             </span>
-          </span>
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             {/* 확정은 기수 전체를 한 번에 끝내는 일이라, 팀만 보고 있을 때는 누르지 못하게 한다.
                 팀별로 나눠 확정하면 다른 팀 사람이 결정되지 않은 채 남는다. */}
@@ -471,7 +498,7 @@ export function RecruitFinalPanel({ role }: { role: Role }) {
           summary.unscored.length > 0 ||
           notYetInterviewedCount > 0 ||
           alreadyDecidedCount > 0) && (
-          <div className="space-y-1.5 rounded-xl bg-cream-50 px-3.5 py-2.5 text-[12px] text-ink-600">
+          <div className="space-y-1.5 rounded-xl border border-ink-100 bg-cream-50 px-3.5 py-2.5 text-[12px] tabular-nums text-ink-700">
             {summary.moveTeamUnset.length > 0 && (
               <p className="font-semibold text-coral-700">
                 <Icon name="alert" size={12} className="mr-1 inline" />
@@ -504,6 +531,20 @@ export function RecruitFinalPanel({ role }: { role: Role }) {
         {/* 결과 미리보기 — 노트북은 표, 폰·태블릿은 카드(TableCards 주석 참고).
             체크박스도 팀 셀렉트도 없다 — 여기 보이는 결과는 5번 표시로 이미 정해졌고,
             바꾸려면 5번으로 가서 표시를 고친다(2026-08-24 사용자 지정). */}
+        {fetching && applicants.length === 0 ? (
+          <TableSkeleton rows={5} label="최종 결정 대상 불러오는 중" />
+        ) : previewDecisions.length === 0 ? (
+          <EmptyState
+            plain
+            icon="check"
+            title={alreadyDecidedCount > 0 ? '대기 중인 확정 대상이 없어요' : '확정할 면접 완료 지원자가 없어요'}
+            description={
+              alreadyDecidedCount > 0
+                ? '이미 확정된 합격자는 아래 최종 합격자 명단에서 확인할 수 있습니다.'
+                : '면접 채점이 끝나면 여기에 최종 결정 미리보기가 나타납니다.'
+            }
+          />
+        ) : (
         <TableCards
           table={
             <table className="w-full text-left text-xs">
@@ -517,10 +558,10 @@ export function RecruitFinalPanel({ role }: { role: Role }) {
                   <th className="p-3.5">사유</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-cream-100">
+              <tbody className="divide-y divide-ink-100">
                 {previewDecisions.map((d, i) => (
                   <tr key={d.applicant.id} className="transition-colors hover:bg-cream-25">
-                    <td className="p-3.5 text-center font-mono font-bold text-ink-500">{i + 1}</td>
+                    <td className="p-3.5 text-center font-mono font-bold tabular-nums text-ink-500">{i + 1}</td>
                     <td className="p-3.5 text-sm font-bold text-ink-900">
                       {d.applicant.name}
                       {d.outcome === 'pass' && d.applicant.englishName && (
@@ -529,13 +570,13 @@ export function RecruitFinalPanel({ role }: { role: Role }) {
                         </span>
                       )}
                     </td>
-                    <td className="p-3.5">
+                    <td className="p-3.5 tabular-nums">
                       {(() => {
                         const avg = formatScore(aggregations[d.applicant.id]?.interviewScoreAvg);
                         return avg !== null ? (
                           <span className="text-sm font-bold text-blue-700">{avg}점</span>
                         ) : (
-                          <span className="text-ink-400">-</span>
+                          <span className="text-ink-500">-</span>
                         );
                       })()}
                     </td>
@@ -554,7 +595,7 @@ export function RecruitFinalPanel({ role }: { role: Role }) {
               <CardField label="면접 평균">
                 {(() => {
                   const avg = formatScore(aggregations[d.applicant.id]?.interviewScoreAvg);
-                  return avg !== null ? <span className="font-bold text-blue-700">{avg}점</span> : <span className="text-ink-400">-</span>;
+                  return avg !== null ? <span className="font-bold tabular-nums text-blue-700">{avg}점</span> : <span className="text-ink-500">-</span>;
                 })()}
               </CardField>
               {d.outcome === 'pass' && d.applicant.englishName && (
@@ -565,16 +606,17 @@ export function RecruitFinalPanel({ role }: { role: Role }) {
             </RowCard>
           ))}
         />
+        )}
       </Card>
 
       {/* 최종 합격자 명단 — 영문 이름은 합격자에게만 쓰는 값이라(개인정보 처리방침) 이 자리에서만 보인다.
           확정된 사람이 없으면 통째로 감춘다: 모집 중에는 늘 비어 있을 카드다. */}
       {confirmedPass.length > 0 && (
         <Card className="space-y-4">
-          <div className="border-b border-cream-200 pb-3">
-            <h2 className="text-sm font-bold text-ink-900">
+          <div className="border-b border-ink-100 pb-3">
+            <h2 className="text-base font-bold text-ink-900">
               최종 합격자 명단
-              <span className="ml-2 inline-block rounded-md bg-success-100 px-2 py-0.5 text-[11px] font-bold text-success-700">
+              <span className="ml-2 inline-block rounded-md bg-success-100 px-2 py-0.5 text-[11px] font-bold tabular-nums text-success-700">
                 {confirmedPass.length}명
               </span>
             </h2>
@@ -585,7 +627,7 @@ export function RecruitFinalPanel({ role }: { role: Role }) {
           </div>
 
           {missingEnglishName > 0 && (
-            <p className="rounded-xl bg-cream-50 px-3.5 py-2.5 text-[12px] font-semibold text-amber-700">
+            <p className="rounded-xl border border-amber-300/70 bg-amber-50 px-3.5 py-2.5 text-[12px] font-semibold tabular-nums text-amber-700">
               <Icon name="alert" size={12} className="mr-1 inline" />
               영문 이름 미입력 {missingEnglishName}명 — 지원서에 안 적었거나 그 문항을 껐던 기수입니다.
               명단을 넘기기 전에 따로 받아야 합니다.
@@ -603,10 +645,10 @@ export function RecruitFinalPanel({ role }: { role: Role }) {
                     <th className="p-3.5">팀</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-cream-100">
+                <tbody className="divide-y divide-ink-100">
                   {confirmedPass.map((a: any, i: number) => (
                     <tr key={a.id} className="transition-colors hover:bg-cream-25">
-                      <td className="p-3.5 text-center font-mono font-bold text-ink-500">{i + 1}</td>
+                      <td className="p-3.5 text-center font-mono font-bold tabular-nums text-ink-500">{i + 1}</td>
                       <td className="p-3.5 text-sm font-bold text-ink-900">{a.name}</td>
                       <td className="p-3.5 text-ink-700">
                         {a.englishName || <span className="text-amber-700">미입력</span>}
@@ -630,10 +672,10 @@ export function RecruitFinalPanel({ role }: { role: Role }) {
       )}
 
       {/* 되돌릴 수 없는 작업 — 공개 스위치와 떨어뜨려 화면 맨 아래에 둔다. */}
-      <Card className="space-y-3 border-coral-200 bg-coral-50/30">
+      <Card className="space-y-3 border-coral-300/70 bg-coral-50/30">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="text-sm font-bold text-coral-700">모집 종료 후 지원자 데이터 파기</h2>
+            <h2 className="text-base font-bold text-coral-700">모집 종료 후 지원자 데이터 파기</h2>
             <p className="mt-1 text-xs text-ink-700">
               인적사항·자기소개서·점수·메모를 <strong>실제로 지웁니다.</strong> 지원자 수·합격자 수·평균만
               익명 집계로 남습니다. <strong>되돌릴 수 없습니다.</strong> 결과 공개와 합격자 안내가 모두 끝난 뒤에
@@ -642,11 +684,11 @@ export function RecruitFinalPanel({ role }: { role: Role }) {
           </div>
           <DangerButton
             type="button"
+            disabled={!selectedCohortId}
             onClick={() => {
               setPurgeError('');
               setShowPurgeModal(true);
             }}
-            className="h-control"
           >
             지원자 데이터 파기
           </DangerButton>
@@ -655,42 +697,14 @@ export function RecruitFinalPanel({ role }: { role: Role }) {
 
       {/* 데이터 파기 모달 */}
       {showPurgeModal && (
-        <div className="fixed inset-0 bg-ink-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <Card className="max-w-md w-full p-6 space-y-4 shadow-modal border-coral-100">
-            <h2 className="text-lg font-bold text-coral-700 flex items-center gap-2">
-              모집 종료 데이터 영구 일괄 파기
-            </h2>
-            <p className="text-xs text-ink-500 leading-relaxed">
-              모집 프로세스가 완료된 후 지원자의 이름, 연락처, 자기소개서, 개별 채점 기록 및 개인 메모를 안전하게 영구 파기합니다. 익명 통계(총 수치)만 보존됩니다.
-            </p>
-
-            {/* 되돌릴 수 없는 작업인데 어느 기수를 몇 명 지우는지 모달에 없었다 — 기수를 착각하면 끝이다. */}
-            <div className="rounded-xl border border-coral-200 bg-coral-50/60 px-4 py-3">
-              <p className="text-xs font-semibold text-ink-500">지금 파기하는 대상</p>
-              <p className="mt-1 text-base font-bold text-coral-700">
-                {cohorts.find((c) => c.id === selectedCohortId)?.label || '기수 미선택'} · 지원자 {applicants.length}명
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <Field label="확인 문구로 «데이터 삭제 확정» 을 그대로 입력">
-                <Input
-                  type="text"
-                  value={purgeConfirmInput}
-                  onChange={(e) => setPurgeConfirmInput(e.target.value)}
-                  autoComplete="off"
-                />
-              </Field>
-            </div>
-
-            {purgeError && (
-              <p role="alert" className="text-xs font-medium text-coral-600">
-                ❌ 파기 실패: {purgeError}
-              </p>
-            )}
-
-            <div className="flex justify-end gap-2 pt-2">
-              <SecondaryButton type="button" onClick={closePurgeModal}>
+        <Modal
+          title="모집 종료 데이터 영구 일괄 파기"
+          onClose={() => {
+            if (!loading) closePurgeModal();
+          }}
+          footer={
+            <div className="flex justify-end gap-2">
+              <SecondaryButton type="button" disabled={loading} onClick={closePurgeModal}>
                 취소
               </SecondaryButton>
               <DangerButton
@@ -698,12 +712,40 @@ export function RecruitFinalPanel({ role }: { role: Role }) {
                 disabled={loading || purgeConfirmInput !== '데이터 삭제 확정'}
                 onClick={handlePurgeData}
               >
-                영구 파기 실행
+                {loading ? '파기 중…' : '영구 파기 실행'}
               </DangerButton>
             </div>
-          </Card>
-        </div>
+          }
+        >
+          <div className="space-y-4">
+            <p className="text-sm leading-relaxed text-ink-700">
+              모집 절차가 끝난 뒤 지원자의 이름, 연락처, 자기소개서, 개별 채점 기록과 개인 메모를 영구 파기합니다. 익명 통계(총 수치)만 보존됩니다.
+            </p>
+
+            {/* 되돌릴 수 없는 작업인데 어느 기수를 몇 명 지우는지 모달에 없었다 — 기수를 착각하면 끝이다. */}
+            <div className="rounded-xl border border-coral-300/70 bg-coral-50 px-4 py-3">
+              <p className="text-xs font-semibold text-ink-500">지금 파기하는 대상</p>
+              <p className="mt-1 text-base font-bold tabular-nums text-coral-700">
+                {cohorts.find((c) => c.id === selectedCohortId)?.label || '기수 미선택'} · 지원자 {applicants.length}명
+              </p>
+            </div>
+
+            <Field label="확인 문구로 «데이터 삭제 확정» 을 그대로 입력해 주세요">
+              <Input
+                type="text"
+                placeholder="데이터 삭제 확정"
+                value={purgeConfirmInput}
+                onChange={(e) => setPurgeConfirmInput(e.target.value)}
+                autoComplete="off"
+              />
+            </Field>
+
+            {purgeError && <StatusMessage text={`파기 실패: ${purgeError}`} tone="error" />}
+          </div>
+        </Modal>
       )}
+
+      <Toast text={toast} onDone={() => setToast('')} />
     </div>
   );
 }

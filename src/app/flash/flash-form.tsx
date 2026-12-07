@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { apiPost, errorMessage } from '@/lib/api';
 import { Button, SecondaryButton, Field, Input, Textarea, ErrorText, InfoText } from '@/components/ui';
 import { Modal } from '@/components/modal';
+import { TimeSelect } from '@/components/time-select';
 import { CoHostPicker, type CoHost } from './co-host-picker';
 
 export interface FlashDraft {
@@ -47,12 +48,19 @@ export function FlashForm({
   onCancel: () => void;
 }) {
   const [draft, setDraft] = useState<FlashDraft>(initial);
+  // 신청 시작 날짜·시각을 두 칸으로 나눠 입력한다(06-DESIGN §8 — datetime-local 대신 날짜 + TimeSelect).
+  const [openDate, setOpenDate] = useState(() => initial.signupOpenAt.split('T')[0] ?? '');
+  const [openTime, setOpenTime] = useState(() => (initial.signupOpenAt.split('T')[1] ?? '').slice(0, 5));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const set = <K extends keyof FlashDraft>(k: K, v: FlashDraft[K]) => setDraft((d) => ({ ...d, [k]: v }));
 
   async function save() {
     setError('');
+    if ((openDate && !openTime) || (!openDate && openTime)) {
+      return setError('신청 시작 날짜와 시각을 함께 골라 주세요.');
+    }
+    const composedOpenAt = openDate && openTime ? `${openDate}T${openTime}` : null;
     setBusy(true);
     const body = {
       title: draft.title,
@@ -63,7 +71,7 @@ export function FlashForm({
       capacity: draft.capacity === '' ? null : Number(draft.capacity),
       // 화면이 준 벽시계를 그대로 넘긴다 — KST 로 못 박아 읽는 것은 서버 한 곳뿐이다
       // (`normalizeSignupOpenAt`). 여기서 ISO 로 바꾸면 브라우저 시간대가 끼어든다.
-      signupOpenAt: draft.signupOpenAt || null,
+      signupOpenAt: composedOpenAt,
       coHostIds: draft.coHosts.map((c) => c.userId),
     };
     const r = id ? await apiPost(`/api/flash/${id}`, body, 'PATCH') : await apiPost<{ status: string }>('/api/flash', body);
@@ -76,13 +84,16 @@ export function FlashForm({
   }
 
   const footer = (
-    <div className="flex gap-2">
-      <SecondaryButton type="button" onClick={onCancel} disabled={busy} className="flex-1">
-        그만두기
-      </SecondaryButton>
-      <Button type="button" onClick={save} disabled={busy} className="flex-[2]">
-        {busy ? '저장 중…' : id ? '저장' : '번개 열기'}
-      </Button>
+    <div className="space-y-2">
+      <ErrorText>{error}</ErrorText>
+      <div className="flex gap-2">
+        <SecondaryButton type="button" onClick={onCancel} disabled={busy} className="flex-1">
+          그만두기
+        </SecondaryButton>
+        <Button type="button" onClick={save} disabled={busy} className="flex-[2]">
+          {busy ? '저장 중…' : id ? '저장' : '번개 열기'}
+        </Button>
+      </div>
     </div>
   );
 
@@ -103,36 +114,44 @@ export function FlashForm({
           <Input type="date" value={draft.meetDate} onChange={(e) => set('meetDate', e.target.value)} />
         </Field>
         <Field label="만나는 시각" hint="아직 안 정했으면 비워 두세요">
-          <Input type="time" value={draft.meetTime} onChange={(e) => set('meetTime', e.target.value)} />
+          <TimeSelect value={draft.meetTime} onChange={(v) => set('meetTime', v)} />
         </Field>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="어디서" hint="장소가 정해지면 채워 주세요">
-          <Input value={draft.place} onChange={(e) => set('place', e.target.value)} maxLength={200} />
+          <Input
+            value={draft.place}
+            onChange={(e) => set('place', e.target.value)}
+            placeholder="예: 홍대입구역 3번 출구"
+            maxLength={200}
+          />
         </Field>
         <Field label="정원" hint="비워 두면 인원 제한이 없어요">
           <Input
-            type="number"
-            min={1}
-            max={300}
             inputMode="numeric"
+            placeholder="예: 6"
             value={draft.capacity}
-            onChange={(e) => set('capacity', e.target.value)}
+            onChange={(e) => set('capacity', e.target.value.replace(/\D/g, '').slice(0, 3))}
           />
         </Field>
       </div>
 
-      <Field
-        label="신청 시작"
-        hint="비워 두면 올리는 즉시 신청을 받아요. 시각을 정하면 그때까지 아무도 못 보냅니다."
-      >
-        <Input
-          type="datetime-local"
-          value={draft.signupOpenAt}
-          onChange={(e) => set('signupOpenAt', e.target.value)}
-        />
-      </Field>
+      <div className="space-y-1.5">
+        <span className="block text-sm font-semibold text-ink-900">신청 시작</span>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Input
+            type="date"
+            aria-label="신청 시작 날짜"
+            value={openDate}
+            onChange={(e) => setOpenDate(e.target.value)}
+          />
+          <TimeSelect value={openTime} onChange={setOpenTime} />
+        </div>
+        <span className="block text-[13px] text-ink-500">
+          비워 두면 올리는 즉시 신청을 받아요. 시각을 정하면 그때까지 아무도 못 보내요.
+        </span>
+      </div>
 
       <Field label="세부 내용" hint="회비·준비물·고를 것(방탈출 테마 등)을 적어 두면 신청할 때 물어볼 일이 줄어요">
         <Textarea
@@ -140,7 +159,7 @@ export function FlashForm({
           value={draft.details}
           onChange={(e) => set('details', e.target.value)}
           maxLength={4000}
-          placeholder={'예)\n테마는 1·2·3 중에 고르시면 돼요.\n인당 2만원, 현장에서 각자 결제합니다.'}
+          placeholder={'예)\n테마는 1·2·3 중에 고르시면 돼요.\n인당 2만원, 현장에서 각자 결제해요.'}
         />
       </Field>
 
@@ -150,12 +169,10 @@ export function FlashForm({
 
       {!id ? (
         <InfoText>
-          정원이 차도 신청은 계속 받아요 — 뒤에 온 사람은 대기 번호를 받고, 앞사람이 취소하면 자동으로 올라갑니다.
-          자리가 금방 찰 것 같으면 <strong>신청 시작</strong>을 정해 두세요. 모두가 같은 시각에 출발합니다.
+          정원이 차도 신청은 계속 받아요 — 뒤에 온 사람은 대기 번호를 받고, 앞사람이 취소하면 자동으로 올라가요.
+          자리가 금방 찰 것 같으면 <strong>신청 시작</strong>을 정해 두세요. 모두가 같은 시각에 출발해요.
         </InfoText>
       ) : null}
-
-      <ErrorText>{error}</ErrorText>
     </div>
     </Modal>
   );

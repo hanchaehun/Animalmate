@@ -31,17 +31,17 @@ export function StepHeading({
 }) {
   return (
     <div
-      className={`flex flex-wrap items-center justify-between gap-3 ${divider ? 'border-b border-cream-200 pb-3' : ''}`}
+      className={`flex flex-wrap items-center justify-between gap-3 ${divider ? 'border-b border-ink-100 pb-3' : ''}`}
     >
       <div className="flex items-center gap-2.5">
         <span
           aria-hidden
-          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] font-bold ${
+          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] font-bold tabular-nums ${
             state === 'done'
               ? 'bg-success-100 text-success-700'
               : state === 'current'
                 ? 'bg-blue-600 text-white'
-                : 'bg-cream-200 text-ink-400'
+                : 'bg-cream-200 text-ink-500'
           }`}
         >
           {state === 'done' ? <Icon name="check" size={15} /> : step}
@@ -78,11 +78,11 @@ export function AssignProgress({ done, total }: { done: number; total: number })
           style={{ width: `${pct}%` }}
         />
       </div>
-      <span className="text-[12px] font-bold text-ink-700">
+      <span className="text-[12px] font-bold tabular-nums text-ink-700">
         {done}/{total}
       </span>
       {left > 0 && (
-        <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700">
+        <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-bold tabular-nums text-amber-700">
           <Icon name="alert" size={12} className="inline" />
           아직 {left}명
         </span>

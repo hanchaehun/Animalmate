@@ -1,16 +1,23 @@
 // 애니멀메이트 디자인 시스템 UI 프리미티브(Tailwind). 토큰: docs/06-DESIGN.md / design/handoff.
-import type { ButtonHTMLAttributes, ComponentPropsWithRef, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes, ComponentPropsWithRef, ReactNode, SelectHTMLAttributes } from 'react';
 import { Icon } from './icon';
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <div className={`rounded-2xl border border-ink-200 bg-white p-5 shadow-card ${className}`}>{children}</div>;
 }
 
+// 링크(<a>)를 버튼 모양으로 그릴 때 쓴다 — <a> 안에 <button> 을 중첩하면 HTML 규격 위반이자 초점이 두 번 잡힌다.
+export const buttonLinkClass =
+  'inline-flex h-control min-h-tap items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-primary px-[18px] text-[15px] font-semibold text-white no-underline transition-colors hover:bg-blue-600 hover:text-white hover:no-underline active:bg-blue-700';
+
+export const secondaryButtonLinkClass =
+  'inline-flex h-control-sm min-h-tap items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-ink-300 bg-white px-3.5 text-sm font-semibold text-ink-900 no-underline transition-colors hover:bg-cream-50 hover:text-ink-900 hover:no-underline active:bg-cream-100';
+
 // 주요 버튼(primary, 48px). 최소 터치 타깃 보장.
 export function Button({ className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
-      className={`inline-flex h-control min-h-tap items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-primary px-[18px] text-[15px] font-semibold text-white transition-colors hover:bg-blue-600 active:bg-blue-700 disabled:opacity-50 ${className}`}
+      className={`inline-flex h-control min-h-tap items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-primary px-[18px] text-[15px] font-semibold text-white transition-colors hover:bg-blue-600 active:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
       {...props}
     />
   );
@@ -20,7 +27,7 @@ export function Button({ className = '', ...props }: ButtonHTMLAttributes<HTMLBu
 export function SecondaryButton({ className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
-      className={`inline-flex h-control-sm min-h-tap items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-ink-300 bg-white px-3.5 text-sm font-semibold text-ink-900 transition-colors hover:bg-cream-50 disabled:opacity-50 ${className}`}
+      className={`inline-flex h-control-sm min-h-tap items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-ink-300 bg-white px-3.5 text-sm font-semibold text-ink-900 transition-colors hover:bg-cream-50 active:bg-cream-100 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
       {...props}
     />
   );
@@ -30,7 +37,7 @@ export function SecondaryButton({ className = '', ...props }: ButtonHTMLAttribut
 export function DangerButton({ className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
-      className={`inline-flex h-control-sm min-h-tap items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-coral-100 bg-white px-3.5 text-sm font-semibold text-coral-600 transition-colors hover:bg-coral-50 disabled:opacity-50 ${className}`}
+      className={`inline-flex h-control-sm min-h-tap items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-coral-300/70 bg-white px-3.5 text-sm font-semibold text-coral-600 transition-colors hover:border-coral-300 hover:bg-coral-50 active:bg-coral-100 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
       {...props}
     />
   );
@@ -88,7 +95,8 @@ export function Field({
   );
 }
 
-const CONTROL = 'w-full rounded-xl border-[1.5px] border-ink-200 bg-white text-ink-900 outline-none transition-colors placeholder:text-ink-400 focus:border-blue-500';
+const CONTROL =
+  'w-full rounded-xl border-[1.5px] border-ink-200 bg-white text-ink-900 outline-none transition-colors placeholder:text-ink-400 focus:border-blue-500 disabled:cursor-not-allowed disabled:bg-cream-50 disabled:text-ink-500';
 
 /**
  * 컨트롤 높이는 반드시 이 prop 으로 고른다.
@@ -105,7 +113,7 @@ export function Input({
   className = '',
   uiSize = 'md',
   ...props
-}: InputHTMLAttributes<HTMLInputElement> & { uiSize?: ControlSize }) {
+}: ComponentPropsWithRef<'input'> & { uiSize?: ControlSize }) {
   return <input className={`${SIZE[uiSize]} px-3.5 ${CONTROL} ${className}`} {...props} />;
 }
 
@@ -201,10 +209,22 @@ export function ToolbarSelect({
  * 그래서 높이를 처음부터 44px 로 박은 버튼을 따로 둔다.
  * 테두리는 옆의 `ToolbarSelect` 와 같은 `ink-400` — 이유는 그쪽 주석 참고.
  */
-export function ToolbarButton({ className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+export function ToolbarButton({
+  className = '',
+  active = false,
+  tone = 'default',
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { active?: boolean; tone?: 'default' | 'amber' | 'blue' }) {
+  const toneCls = !active
+    ? 'border-ink-400 bg-white text-ink-900 hover:bg-cream-50 active:bg-cream-100'
+    : tone === 'amber'
+      ? 'border-amber-500 bg-amber-50 text-amber-700 hover:bg-amber-100/70'
+      : tone === 'blue'
+        ? 'border-blue-500 bg-blue-50 text-blue-700 hover:bg-blue-100/70'
+        : 'border-ink-900 bg-cream-100 text-ink-900 hover:bg-cream-200/70';
   return (
     <button
-      className={`inline-flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border-[1.5px] border-ink-400 bg-white px-3 text-[13px] font-semibold text-ink-900 transition-colors hover:bg-cream-50 disabled:opacity-50 ${className}`}
+      className={`inline-flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border-[1.5px] px-3 text-[13px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${toneCls} ${className}`}
       {...props}
     />
   );
@@ -242,7 +262,7 @@ export function TeamOptions({ teams, loading }: { teams: string[]; loading: bool
 export function TableCards({ table, cards }: { table: ReactNode; cards: ReactNode }) {
   return (
     <>
-      <div className="hidden overflow-x-auto rounded-xl border border-cream-200 bg-white shadow-card lg:block">{table}</div>
+      <div className="hidden overflow-x-auto rounded-2xl border border-ink-200 bg-white shadow-card lg:block">{table}</div>
       <ul className="space-y-2.5 lg:hidden">{cards}</ul>
     </>
   );
@@ -287,8 +307,8 @@ export function RowCard({
 
   return (
     <li
-      className={`rounded-xl border p-3.5 shadow-card transition-colors ${
-        selected ? 'border-blue-300 bg-blue-50/40' : 'border-cream-200 bg-white'
+      className={`rounded-2xl border p-3.5 shadow-card transition-colors ${
+        selected ? 'border-blue-300 bg-blue-50/40' : 'border-ink-200 bg-white'
       }`}
     >
       {onSelect ? (
@@ -296,7 +316,7 @@ export function RowCard({
       ) : (
         <div className="flex items-center gap-2.5">{head}</div>
       )}
-      {children ? <dl className="mt-2.5 space-y-2 border-t border-cream-100 pt-2.5">{children}</dl> : null}
+      {children ? <dl className="mt-2.5 space-y-2 border-t border-ink-100 pt-2.5">{children}</dl> : null}
     </li>
   );
 }
@@ -369,7 +389,7 @@ export function StatusBadge({ status }: { status: string }) {
 }
 
 const ROLE: Record<string, { label: string; cls: string }> = {
-  member: { label: '부원', cls: 'bg-ink-100 text-ink-500' },
+  member: { label: '부원', cls: 'bg-ink-100 text-ink-700' },
   staff: { label: '운영진', cls: 'bg-blue-100 text-blue-700' },
   board: { label: '회장단', cls: 'bg-amber-100 text-amber-700' },
   sysadmin: { label: '관리자', cls: 'bg-ink-900 text-white' },
@@ -395,26 +415,104 @@ const BANNER: Record<string, { icon: string; cls: string }> = {
  * 여기서 접두사를 읽어 톤을 정하고 이모지는 지운 뒤 아이콘으로 바꾼다.
  * 실패는 role="alert" 로 즉시 읽히게 하고, 성공은 role="status" 로 방해 없이 알린다.
  */
-export function StatusMessage({ text }: { text: string }) {
+export function StatusMessage({
+  text,
+  tone: forcedTone,
+}: {
+  text: string;
+  tone?: 'success' | 'error' | 'warning' | 'info';
+}) {
   if (!text) return null;
-  const failed = /^\s*(❌|⚠️?|🚨|🛑)/.test(text);
-  const ok = /^\s*(✅|🎉)/.test(text);
-  const body = text.replace(/^\s*(❌|⚠️?|🚨|🛑|✅|🎉)\s*/, '');
+  const failed = forcedTone === 'error' || (!forcedTone && /^\s*(❌|⚠️?|🚨|🛑)/.test(text));
+  const ok = forcedTone === 'success' || (!forcedTone && /^\s*(✅|🎉)/.test(text));
+  const warn = forcedTone === 'warning';
+  const body = text.replace(/^\s*(❌|⚠️?|🚨|🛑|✅|🎉|🗑️?|↩)\s*/, '');
   const tone = failed
-    ? 'border-coral-100 bg-coral-50 text-coral-700'
-    : ok
-      ? 'border-success bg-success-100 text-success-700'
-      : 'border-ink-200 bg-cream-50 text-ink-900';
+    ? 'border-coral-300/70 bg-coral-50 text-coral-700'
+    : warn
+      ? 'border-amber-300 bg-amber-50 text-amber-700'
+      : ok
+        ? 'border-success/60 bg-success-100 text-success-700'
+        : 'border-ink-200 bg-cream-50 text-ink-900';
 
   return (
     <div
       role={failed ? 'alert' : 'status'}
       className={`flex items-start gap-2 rounded-xl border p-3 text-[13px] font-semibold ${tone}`}
     >
-      <Icon name={failed ? 'alert' : ok ? 'check' : 'info'} size={16} className="mt-px shrink-0" />
+      <Icon name={failed || warn ? 'alert' : ok ? 'check' : 'info'} size={16} className="mt-px shrink-0" />
       <span className="min-w-0 flex-1">{body}</span>
     </div>
   );
+}
+
+/** 목록·카드 초기 로딩 스켈레톤(06-DESIGN §2). 화면이 비어 보이지 않게 자리를 잡는다. */
+export function Skeleton({ className = '' }: { className?: string }) {
+  return <div aria-hidden="true" className={`animate-pulse rounded-lg bg-cream-200/80 ${className}`} />;
+}
+
+export function CardSkeleton({ rows = 3, label = '불러오는 중' }: { rows?: number; label?: string }) {
+  return (
+    <div role="status" aria-label={label} className="space-y-3">
+      <span className="sr-only">{label}…</span>
+      {Array.from({ length: rows }).map((_, i) => (
+        <Card key={i} className="space-y-2.5">
+          <div className="flex items-center justify-between gap-3">
+            <Skeleton className="h-5 w-1/3" />
+            <Skeleton className="h-6 w-16 rounded-full" />
+          </div>
+          <Skeleton className="h-4 w-2/3" />
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+export function TableSkeleton({ rows = 5, label = '불러오는 중' }: { rows?: number; label?: string }) {
+  return (
+    <div role="status" aria-label={label} className="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-card">
+      <span className="sr-only">{label}…</span>
+      <div className="border-b border-ink-100 bg-cream-100/70 px-4 py-3">
+        <Skeleton className="h-4 w-1/3" />
+      </div>
+      <div className="divide-y divide-ink-100 px-4">
+        {Array.from({ length: rows }).map((_, i) => (
+          <div key={i} className="flex items-center gap-4 py-3.5">
+            <Skeleton className="h-4 w-12 shrink-0" />
+            <Skeleton className="h-4 flex-1" />
+            <Skeleton className="h-4 w-20 shrink-0" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** 비어 있는 목록 안내(06-DESIGN §2). 카드 밖이면 자체 카드로 감싸고, 카드 안이면 `plain` 을 준다. */
+export function EmptyState({
+  icon = 'info',
+  title,
+  description,
+  action,
+  plain = false,
+}: {
+  icon?: string;
+  title: string;
+  description?: string;
+  action?: ReactNode;
+  plain?: boolean;
+}) {
+  const inner = (
+    <div className="flex flex-col items-center gap-2 py-6 text-center">
+      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cream-100 text-ink-500">
+        <Icon name={icon} size={20} />
+      </span>
+      <p className="text-[15px] font-semibold text-ink-900">{title}</p>
+      {description ? <p className="max-w-md text-[13px] leading-relaxed text-ink-500">{description}</p> : null}
+      {action ? <div className="pt-2">{action}</div> : null}
+    </div>
+  );
+  return plain ? inner : <Card>{inner}</Card>;
 }
 
 export function Banner({ kind = 'info', title, children }: { kind?: 'info' | 'warning' | 'error' | 'success'; title?: string; children?: ReactNode }) {

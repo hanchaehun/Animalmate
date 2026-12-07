@@ -62,22 +62,29 @@ export function TimetableModal({
     <Modal title="면접 시간표" onClose={onClose} size="xl">
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-ink-500">
+          <p className="text-xs tabular-nums text-ink-500">
             슬롯 {slots.length}개 · 배정된 지원자 {totalAssigned}명
             {missing > 0 && (
-              <span className="ml-2 inline-flex items-center rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700">
-                <Icon name="alert" size={12} className="inline" /> 면접관 없는 슬롯 {missing}개
+              <span className="ml-2 inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700">
+                <Icon name="alert" size={12} /> 면접관 없는 슬롯 {missing}개
               </span>
             )}
           </p>
           {/* 공지에 붙일 것이므로 표를 그대로 가져갈 수 있어야 한다(탭 구분 = 엑셀에 바로 붙는다). */}
           <SecondaryButton type="button" onClick={handleCopy}>
-            {copied ? '복사했습니다' : '표 복사 (엑셀·카톡용)'}
+            {copied ? (
+              <>
+                <Icon name="check" size={14} className="text-success" />
+                복사했어요
+              </>
+            ) : (
+              '표 복사 (엑셀·카톡용)'
+            )}
           </SecondaryButton>
         </div>
 
         {days.length === 0 ? (
-          <p className="py-10 text-center text-sm text-ink-400">아직 만든 면접 슬롯이 없습니다.</p>
+          <p className="py-10 text-center text-sm text-ink-500">아직 만든 면접 슬롯이 없습니다.</p>
         ) : (
           days.map((day) => (
             <div key={day.dateLabel} className="space-y-4">
@@ -85,17 +92,17 @@ export function TimetableModal({
 
               {day.tracks.map((track) => (
                 <div key={track.label} className="space-y-1.5">
-                  <div className="overflow-x-auto rounded-xl border border-cream-200">
+                  <div className="overflow-x-auto rounded-xl border border-ink-200">
                     <table className="w-full border-collapse text-left text-xs">
                       <thead>
                         <tr className="bg-cream-100">
-                          <th className="w-32 whitespace-nowrap border-b border-cream-200 p-2 font-bold text-ink-900">
+                          <th className="w-32 whitespace-nowrap border-b border-ink-200 p-2 font-bold text-ink-900">
                             {track.label}
                           </th>
                           {Array.from({ length: day.interviewerCols }, (_, i) => (
                             <th
                               key={`i${i}`}
-                              className="border-b border-l border-cream-200 p-2 font-semibold text-ink-600"
+                              className="border-b border-l border-ink-200 p-2 font-semibold text-ink-700"
                             >
                               면접관{i + 1}
                             </th>
@@ -103,7 +110,7 @@ export function TimetableModal({
                           {Array.from({ length: day.applicantCols }, (_, i) => (
                             <th
                               key={`a${i}`}
-                              className="border-b border-l border-cream-200 bg-blue-50/60 p-2 font-semibold text-blue-800"
+                              className="border-b border-l border-ink-200 bg-blue-50/60 p-2 font-semibold text-blue-800"
                             >
                               면접자{i + 1}
                             </th>
@@ -112,14 +119,14 @@ export function TimetableModal({
                       </thead>
                       <tbody>
                         {track.rows.map((row) => (
-                          <tr key={row.timeLabel} className={row.slotId ? '' : 'bg-cream-25'}>
-                            <td className="whitespace-nowrap border-b border-cream-100 p-2 font-mono text-[11px] font-semibold text-ink-700">
+                          <tr key={row.timeLabel} className={row.slotId ? 'transition-colors hover:bg-cream-25' : 'bg-cream-25'}>
+                            <td className="whitespace-nowrap border-b border-ink-100 p-2 font-mono text-[11px] font-semibold tabular-nums text-ink-700">
                               {row.timeLabel}
                             </td>
                             {Array.from({ length: day.interviewerCols }, (_, i) => (
                               <td
                                 key={`i${i}`}
-                                className="border-b border-l border-cream-100 p-2 text-ink-700"
+                                className="border-b border-l border-ink-100 p-2 text-ink-700"
                               >
                                 {row.interviewers[i] ?? ''}
                               </td>
@@ -127,7 +134,7 @@ export function TimetableModal({
                             {Array.from({ length: day.applicantCols }, (_, i) => (
                               <td
                                 key={`a${i}`}
-                                className="border-b border-l border-cream-100 p-2 font-semibold text-ink-900"
+                                className="border-b border-l border-ink-100 p-2 font-semibold text-ink-900"
                               >
                                 {row.applicants[i] ?? ''}
                               </td>
@@ -153,17 +160,17 @@ export function TimetableModal({
         {dutyRows.length > 0 && dutyRoles.length > 0 && (
           <div className="space-y-1.5">
             <h3 className="text-sm font-bold text-ink-900">대기실 업무</h3>
-            <div className="overflow-x-auto rounded-xl border border-cream-200">
+            <div className="overflow-x-auto rounded-xl border border-ink-200">
               <table className="w-full border-collapse text-left text-xs">
                 <thead>
                   <tr className="bg-cream-100">
-                    <th className="w-32 whitespace-nowrap border-b border-cream-200 p-2 font-bold text-ink-900">
+                    <th className="w-32 whitespace-nowrap border-b border-ink-200 p-2 font-bold text-ink-900">
                       대기실
                     </th>
                     {dutyRoles.map((r) => (
                       <th
                         key={r}
-                        className="border-b border-l border-cream-200 p-2 font-semibold text-ink-600"
+                        className="border-b border-l border-ink-200 p-2 font-semibold text-ink-700"
                       >
                         {r}
                       </th>
@@ -172,21 +179,21 @@ export function TimetableModal({
                 </thead>
                 <tbody>
                   {dutyRows.map((row) => (
-                    <tr key={row.startsAtMs}>
-                      <td className="whitespace-nowrap border-b border-cream-100 p-2 font-mono text-[11px] font-semibold text-ink-700">
+                    <tr key={row.startsAtMs} className="transition-colors hover:bg-cream-25">
+                      <td className="whitespace-nowrap border-b border-ink-100 p-2 font-mono text-[11px] font-semibold tabular-nums text-ink-700">
                         {timeLabel(row.startsAtMs)}
                       </td>
                       {row.allNote ? (
                         // 전원 공지는 지난 기수 표처럼 칸을 합쳐 한 줄로 보여준다.
                         <td
                           colSpan={dutyRoles.length}
-                          className="border-b border-l border-cream-100 bg-cream-100 p-2 text-center font-semibold text-ink-700"
+                          className="border-b border-l border-ink-100 bg-cream-100 p-2 text-center font-semibold text-ink-700"
                         >
                           {row.allNote}
                         </td>
                       ) : (
                         dutyRoles.map((role) => (
-                          <td key={role} className="border-b border-l border-cream-100 p-2 text-ink-900">
+                          <td key={role} className="border-b border-l border-ink-100 p-2 text-ink-900">
                             {row.byDuty[role]?.userName ?? ''}
                           </td>
                         ))

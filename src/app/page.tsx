@@ -125,13 +125,13 @@ const reportLink = (href: string): ExternalLink => ({
 // 톤별 색(브랜드 팔레트). 카페=초록(네이버), 드라이브=앰버, 모집공고=파랑(내부 라우트라 콘솔과 같은 색) —
 // 서로 시각적으로 구분.
 const TONE: Record<ExternalLink['tone'], { chip: string; hover: string }> = {
-  cafe: { chip: 'bg-success-100 text-success', hover: 'hover:border-success' },
-  drive: { chip: 'bg-amber-50 text-amber-600', hover: 'hover:border-amber-300' },
-  recruit: { chip: 'bg-blue-50 text-blue-600', hover: 'hover:border-blue-300' },
+  cafe: { chip: 'bg-success-100 text-success-700', hover: 'group-hover:border-success' },
+  drive: { chip: 'bg-amber-50 text-amber-700', hover: 'group-hover:border-amber-300' },
+  recruit: { chip: 'bg-blue-50 text-blue-600', hover: 'group-hover:border-blue-300' },
   // 건의함은 브랜드 산호색, 신고함은 중립색. **신고함을 빨강으로 두지 않는다** — 카드가
   // 경고처럼 보이면 눌러야 할 사람이 망설인다(신고는 겁주는 기능이 아니다).
-  suggest: { chip: 'bg-coral-50 text-coral-600', hover: 'hover:border-coral-300' },
-  report: { chip: 'bg-ink-100 text-ink-700', hover: 'hover:border-ink-300' },
+  suggest: { chip: 'bg-coral-50 text-coral-600', hover: 'group-hover:border-coral-300' },
+  report: { chip: 'bg-ink-100 text-ink-700', hover: 'group-hover:border-ink-300' },
 };
 
 export default async function HomePage() {
@@ -194,8 +194,8 @@ export default async function HomePage() {
         {/* 챗봇 = 메인 기능. 전원에게 가장 크게 노출한다. 인사말과 간격을 넉넉히 둔다.
             (멤버십이 꺼진 계정은 챗봇을 쓸 수 없으므로 그리지 않는다 — 위 `active` 주석.) */}
         {active ? (
-          <a href="/chatbot" className="group block no-underline !mt-9 sm:!mt-11">
-            <Card className="flex items-center gap-4 border-blue-200 bg-gradient-to-r from-blue-50 to-cream-50 transition-colors group-hover:border-blue-400 sm:gap-5">
+          <a href="/chatbot" className="group !mt-9 block rounded-2xl no-underline hover:no-underline sm:!mt-11">
+            <Card className="flex items-center gap-4 border-blue-200 bg-gradient-to-r from-blue-50 to-cream-50 transition-all duration-150 group-hover:border-blue-400 group-hover:shadow-raised sm:gap-5">
               <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-white shadow-card ring-1 ring-blue-100">
                 <ChatDog mood="idle" size={50} />
               </span>
@@ -207,9 +207,9 @@ export default async function HomePage() {
               </div>
               <span className="ml-auto hidden shrink-0 items-center gap-1 rounded-full bg-blue-600 px-4 py-2 text-[14px] font-semibold text-white transition-colors group-hover:bg-blue-700 sm:inline-flex">
                 물어보기
-                <Icon name="chevronRight" size={16} />
+                <Icon name="chevronRight" size={16} className="transition-transform duration-150 group-hover:translate-x-0.5" />
               </span>
-              <Icon name="chevronRight" size={20} className="ml-auto shrink-0 text-blue-400 sm:hidden" />
+              <Icon name="chevronRight" size={20} className="ml-auto shrink-0 text-blue-500 sm:hidden" />
             </Card>
           </a>
         ) : null}
@@ -220,10 +220,10 @@ export default async function HomePage() {
               <a
                 key={s.href}
                 href={s.href}
-                className="no-underline"
+                className="group block rounded-2xl no-underline hover:no-underline"
               >
-                <Card className="flex min-h-[92px] items-center gap-3.5 transition-colors hover:border-blue-300">
-                  <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[14px] bg-blue-50 text-blue-600">
+                <Card className="flex min-h-[92px] items-center gap-3.5 transition-all duration-150 group-hover:border-blue-300 group-hover:shadow-raised">
+                  <span className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[14px] bg-blue-50 text-blue-600 transition-colors group-hover:bg-blue-100">
                     <Icon name={s.icon} size={22} />
                   </span>
                   <span className="min-w-0">
@@ -232,13 +232,17 @@ export default async function HomePage() {
                   </span>
                   {s.badge ? (
                     <span
-                      className="ml-auto inline-flex h-6 min-w-[24px] items-center justify-center rounded-full bg-coral-500 px-1.5 text-[12px] font-bold text-white"
+                      className="ml-auto inline-flex h-6 min-w-[24px] items-center justify-center rounded-full bg-coral-500 px-1.5 text-[12px] font-bold tabular-nums text-white"
                       aria-label={`확인할 것 ${s.badge}건`}
                     >
                       {s.badge > 99 ? '99+' : s.badge}
                     </span>
                   ) : (
-                    <Icon name="chevronRight" size={18} className="ml-auto text-ink-300" />
+                    <Icon
+                      name="chevronRight"
+                      size={18}
+                      className="ml-auto text-ink-400 transition-all duration-150 group-hover:translate-x-0.5 group-hover:text-blue-500"
+                    />
                   )}
                 </Card>
               </a>
@@ -248,7 +252,7 @@ export default async function HomePage() {
 
         {/* 외부 바로가기 — 카페는 전원, 드라이브는 운영진 이상(서버에서 필터). 새 탭으로 연다. */}
         <div className="space-y-2.5">
-          <h2 className="text-[12px] font-semibold uppercase tracking-wide text-ink-400">바로가기</h2>
+          <h2 className="text-[13px] font-semibold text-ink-500">바로가기</h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {externals.map((l) => {
               const tone = TONE[l.tone];
@@ -258,9 +262,9 @@ export default async function HomePage() {
                   href={l.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="no-underline"
+                  className="group block rounded-2xl no-underline hover:no-underline"
                 >
-                  <Card className={`flex min-h-[92px] items-center gap-3.5 transition-colors ${tone.hover}`}>
+                  <Card className={`flex min-h-[92px] items-center gap-3.5 transition-all duration-150 group-hover:shadow-raised ${tone.hover}`}>
                     <span
                       className={`flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-[14px] ${tone.chip}`}
                     >
@@ -270,7 +274,7 @@ export default async function HomePage() {
                       <strong className="block text-base font-semibold text-ink-900">{l.label}</strong>
                       <span className="text-[13px] text-ink-500">{l.desc}</span>
                     </span>
-                    <Icon name="external" size={17} className="ml-auto shrink-0 text-ink-300" />
+                    <Icon name="external" size={17} className="ml-auto shrink-0 text-ink-400 transition-colors group-hover:text-ink-700" />
                   </Card>
                 </a>
               );

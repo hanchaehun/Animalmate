@@ -19,7 +19,8 @@ import { RecruitNav } from '@/components/recruit-nav';
 import { ScreenNotes } from '@/components/screen-notes';
 import { StaffTimetableButton } from '@/components/staff-timetable-button';
 import { useTeams } from '@/components/use-teams';
-import { Button, Card, Field, Input, SecondaryButton, Select, StatusMessage, TeamOptions, ToolbarSelect } from '@/components/ui';
+import { Toast } from '@/components/toast';
+import { Button, Card, CardSkeleton, Field, Input, SecondaryButton, Select, StatusMessage, TeamOptions, ToolbarSelect } from '@/components/ui';
 
 export function RecruitInterviewAssignPanel({ role }: { role: Role }) {
   const [cohorts, setCohorts] = useState<any[]>([]);
@@ -50,7 +51,9 @@ export function RecruitInterviewAssignPanel({ role }: { role: Role }) {
   const [slotLink, setSlotLink] = useState('');
 
   const [loading, setLoading] = useState(false);
+  const [fetching, setFetching] = useState(true);
   const [message, setMessage] = useState('');
+  const [toast, setToast] = useState('');
   const [showTimetable, setShowTimetable] = useState(false);
   const [showPaste, setShowPaste] = useState(false);
   // 조 만들기 폼의 접힘. null = 사람이 아직 손대지 않음 → 조가 하나도 없을 때만 저절로 펼친다.
@@ -86,6 +89,8 @@ export function RecruitInterviewAssignPanel({ role }: { role: Role }) {
       if (data.cohorts && data.cohorts.length > 0) {
         setCohorts(data.cohorts);
         setSelectedCohortId(data.cohorts[0].id);
+      } else {
+        setFetching(false);
       }
     } finally {
       setCohortsLoading(false);
@@ -121,23 +126,30 @@ export function RecruitInterviewAssignPanel({ role }: { role: Role }) {
   }, [selectedCohortId]);
 
   const fetchSlotsAndApplicants = useCallback(async () => {
-    // 예전엔 슬롯 → 면접관 → 지원자를 차례로 기다렸다(왕복 3번). 슬롯 응답이 면접관까지 담아 오고
-    // 지원자는 동시에 받으므로 왕복 1번이면 된다. 자기소개서는 이 화면에서 안 쓰니 slim 으로 받는다.
-    const [slotRes, appRes] = await Promise.all([
-      fetch(`/api/recruit/slots?cohortId=${selectedCohortId}`),
-      fetch(`/api/recruit/applicants?cohortId=${selectedCohortId}&slim=1`),
-    ]);
-    const [slotData, appData] = await Promise.all([slotRes.json(), appRes.json()]);
+    setFetching(true);
+    try {
+      // 예전엔 슬롯 → 면접관 → 지원자를 차례로 기다렸다(왕복 3번). 슬롯 응답이 면접관까지 담아 오고
+      // 지원자는 동시에 받으므로 왕복 1번이면 된다. 자기소개서는 이 화면에서 안 쓰니 slim 으로 받는다.
+      const [slotRes, appRes] = await Promise.all([
+        fetch(`/api/recruit/slots?cohortId=${selectedCohortId}`),
+        fetch(`/api/recruit/applicants?cohortId=${selectedCohortId}&slim=1`),
+      ]);
+      const [slotData, appData] = await Promise.all([slotRes.json(), appRes.json()]);
 
-    if (slotData.slots) {
-      setSlots(slotData.slots);
-      setSlotInterviewersMap(slotData.interviewersMap ?? {});
-    }
-    if (appData.applicants) {
-      const passed = appData.applicants.filter((a: any) =>
-        ['doc_pass', 'interview_done', 'interview_noshow', 'final_pass'].includes(a.status)
-      );
-      setApplicants(passed);
+      if (slotData.slots) {
+        setSlots(slotData.slots);
+        setSlotInterviewersMap(slotData.interviewersMap ?? {});
+      }
+      if (appData.applicants) {
+        const passed = appData.applicants.filter((a: any) =>
+          ['doc_pass', 'interview_done', 'interview_noshow', 'final_pass'].includes(a.status)
+        );
+        setApplicants(passed);
+      }
+    } catch {
+      setMessage('❌ 면접 배정 데이터를 불러오지 못했습니다. 새로고침해 주세요.');
+    } finally {
+      setFetching(false);
     }
   }, [selectedCohortId]);
 
@@ -196,7 +208,8 @@ export function RecruitInterviewAssignPanel({ role }: { role: Role }) {
               String(a.panel ?? '').localeCompare(String(b.panel ?? ''))
           )
         );
-        setMessage(`✅ ${panelName.trim()} 을(를) ${data.slots.length}칸으로 만들었습니다.`);
+        setMessage('');
+        setToast(`${panelName.trim()} (${data.slots.length}칸)을 만들었어요.`);
         // 다음 조 이름을 미리 채워 둔다 — 안 그러면 두 번째 조를 만들 때마다 지우고 다시 써야 하고,
         // 그대로 누르면 "이미 있는 이름"에서 막힌다.
         setPanelName(suggestNextPanelName([...existingPanels, panelName.trim()]));
@@ -240,10 +253,11 @@ export function RecruitInterviewAssignPanel({ role }: { role: Role }) {
       return next;
     });
     setApplicants((prev) => prev.map((a) => (a.slotId === id ? { ...a, slotId: null } : a)));
-    setMessage(
+    setMessage('');
+    setToast(
       assigned.length > 0
-        ? `✅ 슬롯을 삭제했습니다. 지원자 ${assigned.length}명의 배정이 해제되었습니다.`
-        : '✅ 슬롯을 삭제했습니다.'
+        ? `슬롯을 삭제하고 지원자 ${assigned.length}명의 배정을 해제했어요.`
+        : '슬롯을 삭제했어요.'
     );
   };
 
@@ -291,10 +305,13 @@ export function RecruitInterviewAssignPanel({ role }: { role: Role }) {
         return false;
       }
       const skipped = data.outOfScopeCount ?? 0;
-      setMessage(
-        `✅ ${data.updatedCount ?? assignments.length}명을 배정했습니다.` +
-          (skipped > 0 ? ` (이 기수에 없는 ${skipped}명은 제외)` : '')
-      );
+      const updated = data.updatedCount ?? assignments.length;
+      if (skipped > 0) {
+        setMessage(`✅ ${updated}명을 배정했습니다. (이 기수에 없는 ${skipped}명은 제외)`);
+      } else {
+        setMessage('');
+        setToast(`${updated}명 배정을 저장했어요.`);
+      }
       return true;
     } catch {
       setMessage('❌ 배정을 저장하지 못했습니다. 연결을 확인해 주세요.');
@@ -310,7 +327,8 @@ export function RecruitInterviewAssignPanel({ role }: { role: Role }) {
     const ok = await handleBulkAssign(last.before, false);
     if (ok) {
       setUndoStack((prev) => prev.slice(0, -1));
-      setMessage(`↩ 되돌렸습니다 (${last.label}).`);
+      setMessage('');
+      setToast(`방금 배정을 되돌렸어요 (${last.label}).`);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [undoStack]);
@@ -361,7 +379,10 @@ export function RecruitInterviewAssignPanel({ role }: { role: Role }) {
         await fetchSlotsAndApplicants();
         return;
       }
-      if (slotIds.length > 1) setMessage(`✅ ${slotIds.length}칸에 면접관을 채웠습니다.`);
+      if (slotIds.length > 1) {
+        setMessage('');
+        setToast(`${slotIds.length}칸에 면접관을 채웠어요.`);
+      }
     } catch {
       setMessage('❌ 면접관 배정을 저장하지 못했습니다. 연결을 확인해 주세요.');
       await fetchSlotsAndApplicants();
@@ -446,7 +467,7 @@ export function RecruitInterviewAssignPanel({ role }: { role: Role }) {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-[24px] font-bold text-ink-900">3. 면접 배정</h1>
+            <h1 className="text-[22px] font-bold text-ink-900">3. 면접 배정</h1>
             <HelpButton screen="recruit-assign" />
           </div>
           {/* 옛 제목은 '10분 단위 & 면접관 배정'이었다 — 칸을 하나씩 만들던 시절의 말이라
@@ -657,9 +678,9 @@ export function RecruitInterviewAssignPanel({ role }: { role: Role }) {
         </p>
         </>
         )}
-
-        <StatusMessage text={message} />
       </Card>
+
+      <StatusMessage text={message} />
 
       {/* 3. 지원자 배정 보드 — 미배정 명단에서 골라 시간표에 앉힌다.
           예전에는 지원자 한 줄에 슬롯 드롭다운 하나였다(200명 = 드롭다운 200번). */}
@@ -674,7 +695,7 @@ export function RecruitInterviewAssignPanel({ role }: { role: Role }) {
               <AssignProgress done={applicants.length - unassignedCount} total={applicants.length} />
               {/* 면접관을 빠뜨린 줄은 당일 그 시간대에 아무도 없다는 뜻이다 — 숫자로 남겨 둔다. */}
               {slotsMissingInterviewer > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700">
+                <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-bold tabular-nums text-amber-700">
                   <Icon name="alert" size={12} className="inline" />
                   면접관 없는 줄 {slotsMissingInterviewer}
                 </span>
@@ -687,35 +708,39 @@ export function RecruitInterviewAssignPanel({ role }: { role: Role }) {
             그 버튼이 카드 구석의 회색 글씨면 아무도 못 찾고 200번을 손으로 넣는다. */}
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" onClick={() => setShowPaste(true)} disabled={existingPanels.length === 0}>
-            <Icon name="layers" size={15} className="mr-1.5 inline" />
+            <Icon name="layers" size={15} className="inline" />
             엑셀 시간표 붙여넣기
           </Button>
           <SecondaryButton type="button" onClick={() => setShowTimetable(true)} disabled={slots.length === 0}>
-            <Icon name="doc" size={14} className="mr-1 inline" />
+            <Icon name="doc" size={14} className="inline" />
             시간표 한 장으로 보기
           </SecondaryButton>
           {/* 단축키만 두면 아무도 있는 줄 모른다 — 버튼으로도 보여 주고 단축키를 옆에 적는다. */}
           {undoStack.length > 0 && (
             <SecondaryButton type="button" onClick={handleUndo} title="Ctrl+Z">
-              <Icon name="refresh" size={14} className="mr-1 inline" />
+              <Icon name="refresh" size={14} className="inline" />
               되돌리기 ({undoStack[undoStack.length - 1]!.label}) · Ctrl+Z
             </SecondaryButton>
           )}
         </div>
 
-        <AssignBoard
-          applicants={applicants}
-          slots={slots}
-          interviewersBySlot={slotInterviewersMap}
-          staffMembers={staffMembers}
-          teamFilter={selectedTeam}
-          canManage={isPrivileged(role)}
-          onAssign={(ids, slotId) => handleBulkAssign(ids.map((applicantId) => ({ applicantId, slotId })))}
-          onUnassign={(applicantId) => handleBulkAssign([{ applicantId, slotId: null }])}
-          onFillInterviewers={handleFillInterviewers}
-          onNoteChange={handleNoteChange}
-          onDeleteSlot={handleDeleteSlot}
-        />
+        {fetching && slots.length === 0 && applicants.length === 0 ? (
+          <CardSkeleton rows={3} label="배정 보드 불러오는 중" />
+        ) : (
+          <AssignBoard
+            applicants={applicants}
+            slots={slots}
+            interviewersBySlot={slotInterviewersMap}
+            staffMembers={staffMembers}
+            teamFilter={selectedTeam}
+            canManage={isPrivileged(role)}
+            onAssign={(ids, slotId) => handleBulkAssign(ids.map((applicantId) => ({ applicantId, slotId })))}
+            onUnassign={(applicantId) => handleBulkAssign([{ applicantId, slotId: null }])}
+            onFillInterviewers={handleFillInterviewers}
+            onNoteChange={handleNoteChange}
+            onDeleteSlot={handleDeleteSlot}
+          />
+        )}
       </Card>
 
 
@@ -750,6 +775,8 @@ export function RecruitInterviewAssignPanel({ role }: { role: Role }) {
           onClose={() => setShowTimetable(false)}
         />
       )}
+
+      <Toast text={toast} onDone={() => setToast('')} />
     </div>
   );
 }

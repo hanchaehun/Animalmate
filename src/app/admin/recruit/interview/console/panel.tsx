@@ -1,6 +1,7 @@
 'use client';
 
 import { HelpButton } from '@/components/help-button';
+import { Icon } from '@/components/icon';
 import type { Role } from '@/auth/permissions';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { RecruitNav } from '@/components/recruit-nav';
@@ -8,6 +9,7 @@ import { ScreenNotes } from '@/components/screen-notes';
 import { StaffTimetableButton } from '@/components/staff-timetable-button';
 import { AutoGrowTextarea } from '@/components/auto-grow-textarea';
 import { EssayBlock } from '@/components/essay-block';
+import { Toast } from '@/components/toast';
 import { formatPhone } from '@/lib/phone';
 // slotPanelSuffix 는 슬롯 드롭다운이 쓰던 것 — 드롭다운을 걷어내고 시간대 그리드가 조 번호를
 // 배지로 직접 그리면서 필요 없어졌다(다른 화면에서는 아직 쓴다).
@@ -17,7 +19,7 @@ import { panelOrder } from '@/recruit/staff-timetable';
 import { groupApplicantsBySlot } from '@/recruit/interview-groups';
 import { pickInterviewLink } from '@/recruit/interview-link';
 import { recruitStatusBadge, BADGE_TONE_CLASS } from '@/recruit/status-label';
-import { Button, Card, DangerButton, Field, Input, StatusMessage, ToolbarSelect } from '@/components/ui';
+import { Button, Card, CardSkeleton, DangerButton, EmptyState, Field, Input, StatusMessage, ToolbarSelect } from '@/components/ui';
 
 // 점수칸은 비워 둔 채 시작한다. 예전에는 '8.0' 이 미리 채워져 있어서, 면접관이 점수칸을 건드리지
 // 않고 저장만 눌러도 8.0 이 '면접관이 매긴 점수'로 기록되고 상태까지 면접 완료로 전이됐다.
@@ -63,12 +65,12 @@ function SlotChip({
       }`}
     >
       <span className="flex items-baseline gap-1">
-        <span className="font-mono text-[12px] font-bold">{label}</span>
+        <span className="font-mono text-[12px] font-bold tabular-nums">{label}</span>
         {badge ? (
           <span className={`rounded px-1 text-[10px] font-bold ${now ? 'bg-white/25' : 'bg-ink-900 text-white'}`}>{badge}</span>
         ) : null}
       </span>
-      <span className={`block text-[10px] font-semibold ${now ? 'text-white/80' : done ? 'text-success-700' : 'text-ink-400'}`}>
+      <span className={`block text-[10px] font-semibold tabular-nums ${now ? 'text-white/85' : done ? 'text-success-700' : 'text-ink-500'}`}>
         {sub}
       </span>
     </button>
@@ -93,7 +95,7 @@ function Fact({
 }) {
   return (
     <div className={`min-w-0 ${className}`}>
-      <dt className="text-[12px] font-semibold text-ink-400">{label}</dt>
+      <dt className="text-[12px] font-semibold text-ink-500">{label}</dt>
       {/*
         예전에는 `truncate`(한 줄 + …)였다. 33기 실측으로 **203명 중 104명의 학교·학과가 잘려 있었다**
         — 칸이 148px 인데 15자면 185px 이 필요했다. 화면을 넓혀도 본문이 max-width 로 묶여 있어
@@ -135,7 +137,9 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
   const [memoState, setMemoState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [savingScore, setSavingScore] = useState(false);
   const [deletingScore, setDeletingScore] = useState(false);
+  const [fetching, setFetching] = useState(true);
   const [message, setMessage] = useState('');
+  const [toast, setToast] = useState('');
 
   // 메모 자동 저장은 예전에 키를 누를 때마다 POST 를 던졌다. 요청이 뒤섞여 도착하면 옛 내용이
   // 최신 내용을 덮어써서, 면접 도중 적은 메모가 되돌아갈 수 있었다. 잠깐 멈출 때 한 번만 보낸다.
@@ -189,38 +193,43 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
   }, [selectedCohortId]);
 
   const fetchData = useCallback(async () => {
-    // 세 요청을 차례로 기다리면 점수를 저장할 때마다 화면이 1.5초씩 멈춘다.
-    // 지원서 전문을 보여주는 화면이라 지원자는 slim 으로 받지 않는다.
-    const [slotRes, appRes, scoreRes] = await Promise.all([
-      fetch(`/api/recruit/slots?cohortId=${selectedCohortId}`),
-      fetch(`/api/recruit/applicants?cohortId=${selectedCohortId}`),
-      fetch(`/api/recruit/scores?cohortId=${selectedCohortId}`),
-    ]);
-    const [slotData, appData, scoreData] = await Promise.all([slotRes.json(), appRes.json(), scoreRes.json()]);
+    setFetching(true);
+    try {
+      // 세 요청을 차례로 기다리면 점수를 저장할 때마다 화면이 1.5초씩 멈춘다.
+      // 지원서 전문을 보여주는 화면이라 지원자는 slim 으로 받지 않는다.
+      const [slotRes, appRes, scoreRes] = await Promise.all([
+        fetch(`/api/recruit/slots?cohortId=${selectedCohortId}`),
+        fetch(`/api/recruit/applicants?cohortId=${selectedCohortId}`),
+        fetch(`/api/recruit/scores?cohortId=${selectedCohortId}`),
+      ]);
+      const [slotData, appData, scoreData] = await Promise.all([slotRes.json(), appRes.json(), scoreRes.json()]);
 
-    if (slotData.slots) setSlots(slotData.slots);
-    // 슬롯 머리에 "누가 보는 조인지"를 적으려면 면접관이 필요하다. 예전엔 이 응답을 버렸다.
-    if (slotData.interviewersMap) {
-      setSlotInterviewersNames(
-        Object.fromEntries(
-          Object.entries(slotData.interviewersMap as Record<string, { name: string }[]>).map(
-            ([slotId, list]) => [slotId, (list ?? []).map((i) => i.name)]
+      if (slotData.slots) setSlots(slotData.slots);
+      // 슬롯 머리에 "누가 보는 조인지"를 적으려면 면접관이 필요하다. 예전엔 이 응답을 버렸다.
+      if (slotData.interviewersMap) {
+        setSlotInterviewersNames(
+          Object.fromEntries(
+            Object.entries(slotData.interviewersMap as Record<string, { name: string }[]>).map(
+              ([slotId, list]) => [slotId, (list ?? []).map((i) => i.name)]
+            )
           )
-        )
-      );
-    }
-    if (appData.applicants) {
-      const interviewees = appData.applicants.filter((a: any) =>
-        ['doc_pass', 'interview_done', 'interview_noshow', 'final_pass'].includes(a.status)
-      );
-      setApplicants(interviewees);
-      // **처음 들어왔을 때 아무도 고르지 않는다.** 예전에는 기수의 첫 사람을 자동으로 골라
-      // 오른쪽에 펴 놨는데, 이제 왼쪽 목록은 시간대를 고르기 전까지 비어 있으므로 목록에 없는
-      // 사람이 오른쪽에 떠 있는 꼴이 된다. 시간대를 누르면 `pickSlot` 이 그 조의 첫 사람을 고른다.
-    }
+        );
+      }
+      if (appData.applicants) {
+        const interviewees = appData.applicants.filter((a: any) =>
+          ['doc_pass', 'interview_done', 'interview_noshow', 'final_pass'].includes(a.status)
+        );
+        setApplicants(interviewees);
+        // **처음 들어왔을 때 아무도 고르지 않는다.** 예전에는 기수의 첫 사람을 자동으로 골라
+        // 오른쪽에 펴 놨는데, 이제 왼쪽 목록은 시간대를 고르기 전까지 비어 있으므로 목록에 없는
+        // 사람이 오른쪽에 떠 있는 꼴이 된다. 시간대를 누르면 `pickSlot` 이 그 조의 첫 사람을 고른다.
+      }
 
-    if (scoreData.scores) setScores(scoreData.scores);
-    if (scoreData.viewerUserId) setViewerUserId(scoreData.viewerUserId);
+      if (scoreData.scores) setScores(scoreData.scores);
+      if (scoreData.viewerUserId) setViewerUserId(scoreData.viewerUserId);
+    } finally {
+      setFetching(false);
+    }
   }, [selectedCohortId]);
 
   useEffect(() => {
@@ -275,6 +284,8 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
       if (data.cohorts && data.cohorts.length > 0) {
         setCohorts(data.cohorts);
         setSelectedCohortId(data.cohorts[0].id);
+      } else {
+        setFetching(false);
       }
     } finally {
       setCohortsLoading(false);
@@ -331,7 +342,8 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
       const data = await res.json().catch(() => ({}));
 
       if (res.ok) {
-        setMessage('✅ 면접 점수를 저장했습니다. 상태가 면접 완료로 바뀝니다.');
+        setMessage('');
+        setToast('면접 점수를 저장했어요.');
         // 상태 딱지는 서버가 돌려준 값으로 그 자리에서 고친다(명단을 다시 받지 않는다).
         if (data.applicantStatus) {
           setApplicants((prev) =>
@@ -394,7 +406,8 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
       const data = await res.json().catch(() => ({}));
 
       if (res.ok) {
-        setMessage('🗑️ 내 면접 점수를 지웠습니다.');
+        setMessage('');
+        setToast('내 면접 점수를 지웠어요.');
         // 저장과 같은 길 — 서버가 돌려준 상태로 딱지만 그 자리에서 고친다.
         if (data.applicantStatus) {
           setApplicants((prev) =>
@@ -544,7 +557,7 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-[24px] font-bold text-ink-900">4. 면접 당일 콘솔</h1>
+            <h1 className="text-[22px] font-bold text-ink-900">4. 면접 당일 콘솔</h1>
             <HelpButton screen="recruit-console" />
           </div>
           <p className="mt-1 text-sm text-ink-500">
@@ -602,15 +615,15 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
             **카드 전체를 스크롤 상자로 만들지 않는다** — 그러면 위 시간대 그리드까지 같이 스크롤돼
             "목록만 스크롤한다"는 아래 의도가 깨진다. 대신 카드를 뷰포트 높이로 묶고
             목록이 `flex-1 min-h-0` 으로 남은 자리를 쓴다(결정 111 과 같은 방식). */}
-        <Card className="lg:col-span-4 p-4 space-y-3 lg:sticky lg:top-6 lg:flex lg:flex-col lg:max-h-[calc(100vh-3rem)] lg:overflow-hidden">
+        <Card className="lg:col-span-4 p-4 space-y-3 lg:sticky lg:top-20 lg:flex lg:flex-col lg:max-h-[calc(100vh-6rem)] lg:overflow-hidden">
           {/* 머리 숫자는 **기수 전체**다. 예전에는 고른 칸의 숫자였는데, 칸을 고르기 전에는 0/0 이
               되어 "면접 대상자 0명"으로 읽힌다. 칸별 진척은 아래 표의 칸마다 이미 적혀 있다. */}
-          <div className="flex items-center justify-between border-b border-cream-200 pb-2.5">
+          <div className="flex items-center justify-between border-b border-ink-100 pb-2.5">
             {/* 한글에 uppercase·tracking-wider 를 걸면 자간만 벌어져 오히려 읽기 나쁘다. */}
-            <span className="text-[13px] font-bold text-ink-500">
+            <span className="text-[13px] font-bold tabular-nums text-ink-700">
               면접 대상자 {teamApplicants.length}명
             </span>
-            <span className="rounded-md bg-blue-50 px-2 py-0.5 text-[12px] font-bold text-blue-700">
+            <span className="rounded-md bg-blue-50 px-2 py-0.5 text-[12px] font-bold tabular-nums text-blue-700">
               내 채점 {allScoredCount}/{teamApplicants.length}
             </span>
           </div>
@@ -633,7 +646,7 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
                   className={`rounded-lg border px-2 py-1 text-[12px] font-bold transition-colors ${
                     selectedSlotFilter === 'ALL'
                       ? 'border-blue-500 bg-blue-50 text-blue-700'
-                      : 'border-ink-200 bg-white text-ink-500 hover:bg-cream-50'
+                      : 'border-ink-200 bg-white text-ink-700 hover:bg-cream-50'
                   }`}
                 >
                   전체 보기
@@ -649,9 +662,9 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
                 <table className="w-full min-w-max border-separate border-spacing-0.5 text-[11px]">
                   <thead>
                     <tr>
-                      <th className="w-11" />
+                      <th className="sticky left-0 top-0 z-20 w-11 bg-cream-25" />
                       {panelNames.map((p) => (
-                        <th key={p} className="truncate px-1 pb-0.5 text-[11px] font-bold text-ink-500" title={p}>
+                        <th key={p} className="sticky top-0 z-10 truncate bg-cream-25 px-1 pb-1 text-[11px] font-bold text-ink-700" title={p}>
                           {p}
                         </th>
                       ))}
@@ -660,7 +673,7 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
                   <tbody>
                     {rowTimes.map((t) => (
                       <tr key={t}>
-                        <th className="pr-1 text-right font-mono text-[11px] font-semibold text-ink-500">
+                        <th className="sticky left-0 z-10 bg-cream-25 pr-1 text-right font-mono text-[11px] font-semibold tabular-nums text-ink-500">
                           {formatTimeKo(t)}
                         </th>
                         {panelNames.map((p) => {
@@ -678,7 +691,7 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
                                 onClick={() => pickSlot(g.slotId!)}
                                 aria-pressed={active}
                                 aria-label={`${p} ${formatTimeKo(t)} 지원자 ${total}명 중 내 채점 ${scored}명`}
-                                className={`w-full rounded border px-1 py-1.5 font-bold transition-colors ${
+                                className={`w-full rounded border px-1 py-1.5 font-bold tabular-nums transition-colors ${
                                   g.isNow
                                     ? 'border-blue-600 bg-blue-600 text-white'
                                     : done
@@ -737,7 +750,7 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
           <div className="flex items-baseline justify-between pt-0.5">
             <span className="flex items-center text-[12px] font-bold text-ink-700"><span className="mr-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-ink-900 text-[10px] font-bold text-white">2</span>지원자를 고르세요</span>
             {slotPicked && (
-              <span className="text-[11px] font-semibold text-ink-400">
+              <span className="text-[11px] font-semibold tabular-nums text-ink-500">
                 {filteredApplicants.length}명 · 내 채점 {myScoredCount}
               </span>
             )}
@@ -745,8 +758,10 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
 
           <div className="max-h-[560px] space-y-4 overflow-y-auto lg:max-h-none lg:flex-1 lg:min-h-[220px]">
             {/* 고르기 전에는 비워 둔다 — 전원을 미리 펴 두면 위 표가 할 일이 없어진다. */}
-            {!slotPicked && (
-              <p className="rounded-xl border border-dashed border-ink-200 px-3 py-8 text-center text-[12px] leading-relaxed text-ink-400">
+            {fetching && applicants.length === 0 && slots.length === 0 ? (
+              <CardSkeleton rows={3} label="면접 명단 불러오는 중" />
+            ) : !slotPicked && (
+              <p className="rounded-xl border border-dashed border-ink-200 bg-cream-25 px-3 py-8 text-center text-[12px] leading-relaxed text-ink-500">
                 위 표에서 시간대를 누르면
                 <br />그 조의 지원자가 여기 나옵니다.
               </p>
@@ -759,7 +774,7 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
                     group.isNow ? 'bg-blue-600 text-white' : 'bg-cream-100 text-ink-700'
                   }`}
                 >
-                  <span className="font-mono font-bold">
+                  <span className="font-mono font-bold tabular-nums">
                     {group.startsAtMs !== null
                       ? formatTimeRange(group.startsAtMs, group.durationMin ?? 30)
                       : '슬롯 미배정'}
@@ -775,7 +790,7 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
                     </span>
                   )}
                   {group.isNow && <span className="font-bold">지금</span>}
-                  <span className={`ml-auto ${group.isNow ? 'text-white/80' : 'text-ink-500'}`}>
+                  <span className={`ml-auto tabular-nums ${group.isNow ? 'text-white/85' : 'text-ink-500'}`}>
                     {group.interviewers.length > 0 ? `면접관 ${group.interviewers.join('·')}` : '면접관 미정'}
                     {' · '}
                     {group.applicants.length}명
@@ -783,7 +798,7 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
                 </div>
 
                 {group.applicants.length === 0 && (
-                  <p className="pl-1 text-[11px] text-ink-400">이 시간대에 배정된 지원자가 없습니다.</p>
+                  <p className="pl-1 text-[11px] text-ink-500">이 시간대에 배정된 지원자가 없습니다.</p>
                 )}
 
                 {group.applicants.map((app) => {
@@ -796,12 +811,14 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
               );
 
               return (
-                <div
+                <button
                   key={app.id}
+                  type="button"
+                  aria-current={isSelected ? 'true' : undefined}
                   onClick={() => setSelectedApplicantId(app.id)}
-                  className={`p-3.5 rounded-xl border transition-all cursor-pointer ${
+                  className={`block w-full rounded-xl border p-3.5 text-left transition-colors ${
                     isSelected
-                      ? 'border-blue-500 bg-blue-50/50 shadow-sm ring-1 ring-blue-400'
+                      ? 'border-blue-500 bg-blue-50/50 shadow-card ring-1 ring-blue-400'
                       : 'border-ink-200 bg-white hover:border-blue-300 hover:bg-cream-25'
                   }`}
                 >
@@ -816,8 +833,8 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
                       </span>
                     </span>
                     <span
-                      className={`shrink-0 whitespace-nowrap rounded-md px-2 py-0.5 text-[12px] font-bold ${
-                        myScore !== undefined ? 'bg-blue-600 text-white' : 'bg-amber-100 text-amber-800'
+                      className={`shrink-0 whitespace-nowrap rounded-md px-2 py-0.5 text-[12px] font-bold tabular-nums ${
+                        myScore !== undefined ? 'bg-blue-600 text-white' : 'bg-amber-100 text-amber-700'
                       }`}
                     >
                       {myScore !== undefined ? `내 ${myScore.toFixed(1)}점` : '내 채점 전'}
@@ -840,13 +857,13 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
                       </span>
                     )}
                   </div>
-                  <div className="mt-1 flex items-center justify-between gap-2 text-[12px] text-ink-400">
+                  <div className="mt-1 flex items-center justify-between gap-2 text-[12px] tabular-nums text-ink-500">
                     <span className="truncate">{app.school}</span>
                     <span className="shrink-0">
                       {intAvg !== null ? `전체 평균 ${intAvg}점 · ${mine.length}명` : '채점한 면접관 없음'}
                     </span>
                   </div>
-                </div>
+                </button>
               );
                 })}
               </div>
@@ -859,7 +876,7 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
           {selectedApp ? (
             <Card className="space-y-6 p-6">
               {/* 면접 대상자 헤더 — 면접 중에 확인하는 사실을 라벨과 함께 한 곳에 모은다. */}
-              <div className="space-y-4 border-b border-cream-200 pb-5">
+              <div className="space-y-4 border-b border-ink-100 pb-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-2xl font-bold text-ink-900">{selectedApp.name}</h2>
@@ -874,7 +891,7 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
 
                   <div className="flex flex-wrap items-center gap-2">
                     {selectedSlot && (
-                      <span className="rounded-lg bg-blue-50 px-3 py-1.5 text-[13px] font-bold text-blue-700">
+                      <span className="rounded-lg bg-blue-50 px-3 py-1.5 text-[13px] font-bold tabular-nums text-blue-700">
                         면접{' '}
                         {new Date(selectedSlot.startsAt).toLocaleTimeString('ko-KR', {
                           hour: '2-digit',
@@ -890,9 +907,10 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
                         href={interviewLink}
                         target="_blank"
                         rel="noreferrer"
-                        className="rounded-lg border border-blue-200 px-3 py-1.5 text-[13px] font-bold text-blue-700 no-underline hover:bg-blue-50"
+                        className="inline-flex min-h-tap items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-3 text-[13px] font-bold text-blue-700 no-underline transition-colors hover:bg-blue-50"
                       >
-                        면접 링크 열기 ↗
+                        <span>면접 링크 열기</span>
+                        <Icon name="external" size={14} className="shrink-0" />
                       </a>
                     )}
                   </div>
@@ -935,18 +953,19 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
                         <button
                           key={a.id}
                           type="button"
+                          aria-current={active ? 'true' : undefined}
                           onClick={() => setSelectedApplicantId(a.id)}
-                          className={`min-h-tap rounded-lg px-3 text-[13px] font-bold transition-colors ${
+                          className={`inline-flex min-h-tap items-center gap-1 rounded-lg px-3 text-[13px] font-bold transition-colors ${
                             active
                               ? 'bg-blue-600 text-white'
                               : done
                                 ? 'border border-ink-200 bg-white text-ink-700 hover:bg-cream-100'
-                                : 'bg-amber-100 text-amber-800 hover:bg-amber-200'
+                                : 'border border-amber-300 bg-amber-100 text-amber-700 hover:bg-amber-300/60'
                           }`}
                           title={done ? '내 채점 완료' : '내 채점 전'}
                         >
-                          {a.name}
-                          {done ? ' ✓' : ''}
+                          <span>{a.name}</span>
+                          {done && <Icon name="check" size={13} className="shrink-0" />}
                         </button>
                       );
                     })}
@@ -968,7 +987,7 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
                         type="button"
                         onClick={() => void setAttendance(false)}
                         disabled={attendanceBusy}
-                        className="min-h-tap rounded-lg border border-ink-200 bg-white px-3 text-[13px] font-bold text-ink-700 hover:bg-cream-100 disabled:opacity-50"
+                        className="min-h-tap rounded-lg border border-ink-200 bg-white px-3 text-[13px] font-bold text-ink-700 transition-colors hover:bg-cream-100 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {attendanceBusy ? '저장 중…' : '왔어요(되돌리기)'}
                       </button>
@@ -978,7 +997,7 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
                       type="button"
                       onClick={() => void setAttendance(true)}
                       disabled={attendanceBusy}
-                      className="min-h-tap rounded-lg border border-coral-300 bg-white px-3 text-[13px] font-bold text-coral-700 hover:bg-coral-50 disabled:opacity-50"
+                      className="min-h-tap rounded-lg border border-coral-300 bg-white px-3 text-[13px] font-bold text-coral-700 transition-colors hover:bg-coral-50 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {attendanceBusy ? '저장 중…' : '면접에 안 왔어요'}
                     </button>
@@ -997,8 +1016,8 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
                   자기소개·가치관과 달리 대개 한두 줄이라 위 2열 격자에 넣으면 옆 칸과 높이가 어긋난다.
                   여기서는 한 줄짜리 사실 카드로 두고, 비어 있어도 칸은 남긴다 — '안 적었다'와
                   '화면에 없다'는 다른 사실이고, 면접에서 물어볼지 말지가 거기서 갈린다. */}
-              <div className="rounded-xl border border-cream-200 bg-cream-25 px-3.5 py-2.5 space-y-1">
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
+              <div className="space-y-1 rounded-xl border border-ink-200 bg-cream-25 px-3.5 py-2.5">
+                <h3 className="text-xs font-bold text-blue-700">
                   대외활동 / 알바 경험
                 </h3>
                 {selectedApp.otherActivities?.trim() ? (
@@ -1006,7 +1025,7 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
                     {selectedApp.otherActivities}
                   </p>
                 ) : (
-                  <p className="text-[13px] text-ink-400">적지 않았습니다.</p>
+                  <p className="text-[13px] text-ink-500">적지 않았습니다.</p>
                 )}
               </div>
 
@@ -1014,13 +1033,13 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
                   들어가기 전에 훑는 것이라 순서가 위이고, 글씨는 메모 카드보다 한 단계 작다
                   (메모가 주인공 자리를 뺏기면 안 된다). 접지 않고 항상 펼쳐 둔다. */}
               {documentScores.length > 0 && (
-                <div className="rounded-xl border border-cream-200 bg-white px-3.5 py-2.5 space-y-1.5">
-                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-ink-400">
+                <div className="space-y-1.5 rounded-xl border border-ink-200 bg-white px-3.5 py-2.5">
+                  <h3 className="text-xs font-bold tabular-nums text-ink-500">
                     서류 채점 기록 {documentScores.length}건
                   </h3>
                   {documentScores.map((s) => (
                     <div key={s.id} className="flex gap-2 text-[12px] leading-relaxed">
-                      <span className="shrink-0 font-bold text-ink-700">
+                      <span className="shrink-0 font-bold tabular-nums text-ink-700">
                         {parseFloat(s.score).toFixed(1)}점
                       </span>
                       {/* 누가 준 점수인지 없으면 면접에서 되물을 수도 없다. */}
@@ -1030,7 +1049,7 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
                       {s.comment ? (
                         <span className="whitespace-pre-wrap text-ink-700">{s.comment}</span>
                       ) : (
-                        <span className="text-ink-400">코멘트 없음</span>
+                        <span className="text-ink-500">코멘트 없음</span>
                       )}
                     </div>
                   ))}
@@ -1038,11 +1057,16 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
               )}
 
               {/* 내 개인 실시간 메모 카드 */}
-              <div className="rounded-xl border border-cream-200 bg-cream-50 p-4 space-y-2">
+              <div className="space-y-2 rounded-xl border border-ink-200 bg-cream-50 p-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-[13px] font-bold text-ink-900">내 메모 (나만 봅니다)</h3>
                   {memoState === 'saving' && <span className="text-[12px] font-semibold text-ink-500">자동 저장 중…</span>}
-                  {memoState === 'saved' && <span className="text-[12px] font-semibold text-ink-500">자동 저장됨</span>}
+                  {memoState === 'saved' && (
+                    <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-success-700">
+                      <Icon name="check" size={13} />
+                      자동 저장됨
+                    </span>
+                  )}
                   {/* 저장 실패를 알려주지 않으면 면접이 끝난 뒤에야 메모가 없다는 걸 안다. */}
                   {memoState === 'error' && (
                     <span className="text-[12px] font-semibold text-error" role="alert">
@@ -1093,9 +1117,9 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
                       type="button"
                       onClick={() => setMyScore(scoreVal)}
                       aria-pressed={myScore === scoreVal}
-                      className={`min-h-tap rounded-xl text-sm font-bold transition-colors ${
+                      className={`min-h-tap rounded-xl text-sm font-bold tabular-nums transition-colors ${
                         myScore === scoreVal
-                          ? 'bg-blue-600 text-white shadow-sm ring-2 ring-blue-400'
+                          ? 'bg-blue-600 text-white shadow-card ring-2 ring-blue-400'
                           : 'border border-ink-200 bg-white text-ink-700 hover:bg-cream-100'
                       }`}
                     >
@@ -1136,7 +1160,7 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
                   />
                 </Field>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-cream-200 pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 pt-3">
                   {message ? (
                     <StatusMessage text={message} />
                   ) : (
@@ -1157,22 +1181,22 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
 
               {/* 다른 면접관 기록 */}
               <div className="space-y-3 pt-2">
-                <h3 className="text-[13px] font-bold text-ink-500">
+                <h3 className="text-[13px] font-bold tabular-nums text-ink-500">
                   다른 면접관 점수 {otherInterviewScores.length}건
                 </h3>
                 {otherInterviewScores.length > 0 ? (
                   <div className="space-y-2">
                     {otherInterviewScores.map((s) => (
-                      <div key={s.id} className="rounded-xl border border-cream-200 bg-white p-3 text-xs shadow-card">
+                      <div key={s.id} className="rounded-xl border border-ink-200 bg-white p-3 text-xs shadow-card">
                         <div className="flex items-center justify-between gap-3">
                           <span className="flex items-baseline gap-2">
-                            <span className="font-bold text-blue-700 text-sm">{parseFloat(s.score).toFixed(1)}점</span>
+                            <span className="text-sm font-bold tabular-nums text-blue-700">{parseFloat(s.score).toFixed(1)}점</span>
                             {/* 누가 준 점수인지 없으면 조율도 정정도 못 한다. */}
                             <span className="font-semibold text-ink-700">
                               {staffNames[s.scorerUserId] || '이름 미상'}
                             </span>
                           </span>
-                          <span className="text-[11px] text-ink-400 font-mono">
+                          <span className="font-mono text-[11px] tabular-nums text-ink-500">
                             {new Date(s.updatedAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
                           </span>
                         </div>
@@ -1183,17 +1207,23 @@ export function RecruitInterviewConsolePanel({ role, canEditNotice }: { role: Ro
                     ))}
                   </div>
                 ) : (
-                  <p className="text-xs text-ink-400">다른 면접관이 등록한 점수가 없습니다.</p>
+                  <p className="text-xs text-ink-500">다른 면접관이 등록한 점수가 없습니다.</p>
                 )}
               </div>
             </Card>
+          ) : fetching && applicants.length === 0 && slots.length === 0 ? (
+            <CardSkeleton rows={3} label="지원서 불러오는 중" />
           ) : (
-            <Card className="p-12 text-center text-ink-400">
-              왼쪽에서 시간대를 고르면 그 조의 첫 사람이 여기 열립니다.
-            </Card>
+            <EmptyState
+              icon="users"
+              title="시간대와 지원자를 선택해 주세요"
+              description="왼쪽 표에서 시간대를 고르면 그 조의 첫 지원자가 여기에 열립니다."
+            />
           )}
         </div>
       </div>
+
+      <Toast text={toast} onDone={() => setToast('')} />
     </div>
   );
 }

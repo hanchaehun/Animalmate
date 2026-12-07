@@ -8,14 +8,23 @@
 // 대화가 비어 있다. 빈 상자를 그대로 두면 "안 불러와졌나"로 읽히므로 왜 비었는지를 적는다.
 import { useEffect, useRef, useState } from 'react';
 import { apiPost, errorMessage, waitMessage } from '@/lib/api';
-import { Button, Textarea, ErrorText } from '@/components/ui';
+import { Button, InfoText, Textarea, ErrorText } from '@/components/ui';
 import { Icon } from '@/components/icon';
 import type { ThreadView } from '@/flash/flash';
 
-/** ISO → '9/12 14:02'. 대화는 흐름이 중요해서 연도까지 적지 않는다. */
+/** ISO → '9/12 14:02' (KST 기준). 대화는 흐름이 중요해서 연도까지 적지 않는다. */
 function stamp(iso: string): string {
-  const d = new Date(iso);
-  return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Seoul',
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(new Date(iso));
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
+  const hh = get('hour') === '24' ? '00' : get('hour');
+  return `${get('month')}/${get('day')} ${hh}:${get('minute')}`;
 }
 
 export function MessageThread({
@@ -62,34 +71,42 @@ export function MessageThread({
       {/* 대화가 길어져도 카드가 끝없이 늘어나지 않게 상자를 정해 둔다 — 그러지 않으면 아래에
           붙은 신청 취소·내보내기 버튼이 화면 밖으로 밀려 찾을 수 없게 된다. */}
       {thread.messages.length === 0 ? (
-        <p className="rounded-xl bg-cream-50 px-3.5 py-3 text-[13px] text-ink-500">
+        <p className="rounded-xl border border-ink-100 bg-cream-50 px-3.5 py-3 text-[13px] text-ink-500">
           {thread.placed
             ? '개최자가 명단에 넣어 준 자리라 아직 오간 말이 없어요.'
             : '아직 오간 말이 없어요.'}
         </p>
-      ) : null}
-      <ul ref={listRef} className="max-h-[320px] space-y-2 overflow-y-auto pr-1">
-        {thread.messages.map((m) => {
-          const mine = m.senderId === me;
-          return (
-            <li key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-              <div className={`min-w-0 max-w-[85%] ${mine ? 'text-right' : ''}`}>
-                <p className="mb-0.5 text-[11px] text-ink-400">
-                  {mine ? '나' : m.senderName}
-                  {!mine && m.fromHost ? ' · 개최자' : ''} · {stamp(m.createdAt)}
-                </p>
-                <p
-                  className={`inline-block whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-left text-[14px] leading-relaxed ${
-                    mine ? 'bg-blue-600 text-white' : 'bg-cream-50 text-ink-900'
-                  }`}
-                >
-                  {m.body}
-                </p>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      ) : (
+        <ul
+          ref={listRef}
+          role="log"
+          aria-label="대화 내용"
+          className="max-h-[320px] space-y-2.5 overflow-y-auto rounded-xl border border-ink-100 bg-cream-25/70 p-3"
+        >
+          {thread.messages.map((m) => {
+            const mine = m.senderId === me;
+            return (
+              <li key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+                <div className={`min-w-0 max-w-[85%] ${mine ? 'text-right' : ''}`}>
+                  <p className="mb-0.5 text-[12px] tabular-nums text-ink-500">
+                    {mine ? '나' : m.senderName}
+                    {!mine && m.fromHost ? ' · 개최자' : ''} · {stamp(m.createdAt)}
+                  </p>
+                  <p
+                    className={`inline-block whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-left text-[14px] leading-relaxed ${
+                      mine
+                        ? 'rounded-br-md bg-blue-600 text-white shadow-card'
+                        : 'rounded-bl-md border border-ink-200/80 bg-white text-ink-900 shadow-card'
+                    }`}
+                  >
+                    {m.body}
+                  </p>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       {canWrite ? (
         <div className="space-y-2">
@@ -100,9 +117,12 @@ export function MessageThread({
             // Enter 로 보내지 않는다 — 한글은 조합 중에 Enter 가 확정 키라, 가로채면
             // 쓰다 만 문장이 그대로 나간다. 줄바꿈이 자유로운 편이 대화에도 맞다.
             maxLength={1000}
-            placeholder="메시지 입력…"
+            placeholder="메시지를 입력해 주세요"
             aria-label="메시지 입력"
           />
+          {text.length > 800 ? (
+            <p className="text-right text-[12px] tabular-nums text-ink-500">{text.length} / 1000</p>
+          ) : null}
           <ErrorText>{error}</ErrorText>
           <div className="flex justify-end">
             <Button type="button" onClick={send} disabled={busy || !text.trim()}>
@@ -111,7 +131,9 @@ export function MessageThread({
             </Button>
           </div>
         </div>
-      ) : null}
+      ) : (
+        <InfoText>지금은 메시지를 보낼 수 없어요.</InfoText>
+      )}
     </div>
   );
 }

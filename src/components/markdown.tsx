@@ -111,7 +111,7 @@ export function Markdown({ children, variant = 'chat' }: { children: string; var
   // 굵은 글씨는 본문보다 진하게 — 문서 모드에서 강조가 눈에 띄어야 훑어볼 수 있다.
   const wrap =
     variant === 'doc'
-      ? 'text-[15px] text-ink-600 [&_strong]:font-semibold [&_strong]:text-ink-900'
+      ? 'text-[15px] text-ink-700 [&_strong]:font-semibold [&_strong]:text-ink-900'
       : 'space-y-2 text-[15px] text-ink-700';
   return <div className={wrap}>{blocks.map((b, i) => renderBlock(b, i, variant, i === 0))}</div>;
 }

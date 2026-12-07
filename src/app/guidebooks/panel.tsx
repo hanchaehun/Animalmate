@@ -8,7 +8,7 @@
 // 그래서 여기 fetch 가 우리 도메인이 아닌 곳으로 나간다(CSP connect-src 에 열어 두었다).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiPost, errorMessage } from '@/lib/api';
-import { Button, Card, DangerButton, ErrorText, InfoText, SecondaryButton, Textarea } from '@/components/ui';
+import { Button, Card, CardSkeleton, DangerButton, EmptyState, ErrorText, InfoText, SecondaryButton, Textarea } from '@/components/ui';
 import { Modal } from '@/components/modal';
 import { HelpButton } from '@/components/help-button';
 import { Toast } from '@/components/toast';
@@ -134,19 +134,19 @@ export function GuidebooksPanel() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <div className="flex items-center gap-1.5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
           <h1 className="text-[22px] font-bold text-ink-900">가이드북</h1>
-          {/* 도움말은 **올릴 수 있는 사람에게만** 보여 준다 — 내용이 올리는 사람에게 하는 말이다. */}
-          {canManageClub || rows.some((r) => r.canManage) ? <HelpButton screen="guidebooks" /> : null}
+          <InfoText>
+            동아리 전체 가이드북과 팀별 활동 안내예요. 눌러서 바로 볼 수 있고, 팀 가이드북의 봉사 운영 정보는 챗봇도 답해요.
+          </InfoText>
         </div>
-        <InfoText>
-          동아리 전체 가이드북과 팀별 활동 안내입니다. 눌러서 바로 볼 수 있고, 팀 가이드북의 봉사 운영 정보는 챗봇도 답합니다.
-        </InfoText>
+        {/* 도움말은 **올릴 수 있는 사람에게만** 보여 준다 — 내용이 올리는 사람에게 하는 말이다. */}
+        {canManageClub || rows.some((r) => r.canManage) ? <HelpButton screen="guidebooks" /> : null}
       </div>
 
       {error ? <ErrorText>{error}</ErrorText> : null}
-      {loading ? <InfoText>불러오는 중…</InfoText> : null}
+      {loading ? <CardSkeleton rows={3} label="가이드북 불러오는 중" /> : null}
 
       {/* 전체 가이드북이 먼저다 — 동아리 전체가 따르는 한 권이고, 팀 것은 그 아래 갈래다.
           아직 없고 올릴 수도 없는 사람(부원)에게는 빈 칸을 그리지 않는다. */}
@@ -182,7 +182,7 @@ export function GuidebooksPanel() {
         ))}
       </div>
 
-      {!loading && rows.length === 0 ? <InfoText>활동팀이 없습니다.</InfoText> : null}
+      {!loading && rows.length === 0 ? <EmptyState icon="heart" title="등록된 활동팀이 없어요." /> : null}
 
       {viewing ? (
         <Modal title={viewing.title} onClose={() => setViewing(null)} size="xl">
@@ -284,20 +284,22 @@ function ClubCard({
   }
 
   return (
-    <Card className="flex flex-col gap-3 p-4">
+    <Card className="flex flex-col gap-3 border-blue-200 bg-gradient-to-r from-blue-50/45 to-white p-4">
       <div className="min-w-0">
         <div className="flex items-center gap-2">
-          <Icon name="doc" className="h-4 w-4 shrink-0 text-ink-500" />
-          <div className="truncate text-[15px] font-bold text-ink-900">{CLUB_TITLE}</div>
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-100 text-blue-700">
+            <Icon name="doc" size={15} />
+          </span>
+          <div className="truncate text-base font-semibold text-ink-900">{CLUB_TITLE}</div>
         </div>
         {/* 파일 이름·용량·날짜는 **올릴 수 있는 사람에게만** 온다(부원 응답에는 admin 이 없다). */}
         {club?.admin ? (
-          <div className="truncate pl-6 text-[12px] text-ink-500">
+          <div className="mt-1 truncate pl-9 text-[12px] text-ink-500">
             {club.admin.fileName} · {sizeLabel(club.admin.fileBytes)} · {dateLabel(club.admin.updatedAt)}
           </div>
         ) : null}
         {!club && canManage ? (
-          <div className="pl-6 text-[12px] text-ink-500">동아리 전체가 함께 보는 가이드북을 올리는 자리입니다</div>
+          <div className="mt-1 pl-9 text-[12px] text-ink-500">동아리 전체가 함께 보는 가이드북을 올리는 자리예요.</div>
         ) : null}
       </div>
 
@@ -340,12 +342,21 @@ function ClubCard({
       ) : null}
 
       {confirmDelete ? (
-        <Modal title={`${CLUB_TITLE}을 지울까요?`} onClose={() => setConfirmDelete(false)}>
-          <p className="text-[14px] text-ink-700">파일이 지워집니다. 되돌릴 수 없습니다.</p>
-          <div className="mt-4 flex justify-end gap-2">
-            <SecondaryButton onClick={() => setConfirmDelete(false)}>취소</SecondaryButton>
-            <DangerButton onClick={() => void remove()}>지우기</DangerButton>
-          </div>
+        <Modal
+          title={`${CLUB_TITLE}을 지울까요?`}
+          onClose={() => setConfirmDelete(false)}
+          footer={
+            <div className="flex gap-2">
+              <SecondaryButton type="button" onClick={() => setConfirmDelete(false)} className="flex-1">
+                취소
+              </SecondaryButton>
+              <DangerButton type="button" onClick={() => void remove()} className="flex-1">
+                지우기
+              </DangerButton>
+            </div>
+          }
+        >
+          <p className="text-[14px] leading-relaxed text-ink-700">파일이 지워져요. 되돌릴 수 없어요.</p>
         </Modal>
       ) : null}
     </Card>
@@ -408,17 +419,37 @@ function TeamCard({
  */
 function ChatbotBadge({ gb }: { gb: GuidebookAdmin }) {
   if (gb.inChatbot) {
-    return <span className="shrink-0 rounded-full bg-success-100 px-2 py-0.5 text-[11px] text-success">챗봇 반영됨</span>;
+    return (
+      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success-100 px-2.5 py-0.5 text-[11px] font-semibold text-success-700">
+        <i className="h-1.5 w-1.5 rounded-full bg-current" />
+        챗봇 반영됨
+      </span>
+    );
   }
   if (gb.status === 'extracted') {
-    return <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] text-amber-600">확인 대기</span>;
+    return (
+      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700">
+        <i className="h-1.5 w-1.5 rounded-full bg-current" />
+        확인 대기
+      </span>
+    );
   }
   // 파일은 올라왔고 읽는 중. 여기서 멈춘 채로 남아 있으면 읽다가 끊긴 것이다 —
   // 다시 올리거나 `내용 확인`에 직접 적어 넣으면 된다(파일 보기는 이미 된다).
   if (gb.status === 'extracting') {
-    return <span className="shrink-0 rounded-full bg-ink-100 px-2 py-0.5 text-[11px] text-ink-500">읽는 중</span>;
+    return (
+      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-ink-100 px-2.5 py-0.5 text-[11px] font-semibold text-ink-700">
+        <i className="h-1.5 w-1.5 rounded-full bg-current" />
+        읽는 중
+      </span>
+    );
   }
-  return <span className="shrink-0 rounded-full bg-ink-100 px-2 py-0.5 text-[11px] text-ink-500">챗봇 미반영</span>;
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-ink-100 px-2.5 py-0.5 text-[11px] font-semibold text-ink-700">
+      <i className="h-1.5 w-1.5 rounded-full bg-current" />
+      챗봇 미반영
+    </span>
+  );
 }
 
 /** 팀장단·회장단에게만 보이는 줄 — 올리기 / 검수 / 삭제. */
@@ -535,14 +566,23 @@ function ManageRow({
       {!gb ? <div className="text-[12px] text-ink-500">파워포인트는 PDF 로 저장해서 올려 주세요.</div> : null}
 
       {confirmDelete ? (
-        <Modal title="가이드북을 지울까요?" onClose={() => setConfirmDelete(false)}>
-          <p className="text-[14px] text-ink-700">
-            파일과 챗봇이 읽던 내용이 함께 지워집니다. 되돌릴 수 없습니다.
+        <Modal
+          title="가이드북을 지울까요?"
+          onClose={() => setConfirmDelete(false)}
+          footer={
+            <div className="flex gap-2">
+              <SecondaryButton type="button" onClick={() => setConfirmDelete(false)} className="flex-1">
+                취소
+              </SecondaryButton>
+              <DangerButton type="button" onClick={() => void remove()} className="flex-1">
+                지우기
+              </DangerButton>
+            </div>
+          }
+        >
+          <p className="text-[14px] leading-relaxed text-ink-700">
+            파일과 챗봇이 읽던 내용이 함께 지워져요. 되돌릴 수 없어요.
           </p>
-          <div className="mt-4 flex justify-end gap-2">
-            <SecondaryButton onClick={() => setConfirmDelete(false)}>취소</SecondaryButton>
-            <DangerButton onClick={() => void remove()}>지우기</DangerButton>
-          </div>
         </Modal>
       ) : null}
     </div>
@@ -597,17 +637,31 @@ function ReviewModal({
   }
 
   return (
-    <Modal title={`${teamName} — 챗봇이 읽을 내용`} onClose={onClose} size="lg">
+    <Modal
+      title={`${teamName} — 챗봇이 읽을 내용`}
+      onClose={onClose}
+      size="lg"
+      footer={
+        <div className="flex justify-end gap-2">
+          <SecondaryButton type="button" onClick={onClose}>
+            닫기
+          </SecondaryButton>
+          <Button type="button" disabled={saving || text.trim().length < 20} onClick={() => void save(false)}>
+            {saving ? '저장 중…' : reflected ? '고친 내용 저장' : '챗봇에 반영'}
+          </Button>
+        </div>
+      }
+    >
       <div className="space-y-3">
         <InfoText>
           {reflected ? (
             <>
-              <b>챗봇이 지금 읽고 있는 내용</b>입니다. 고쳐서 저장하면 그대로 바뀝니다.
+              <b>챗봇이 지금 읽고 있는 내용</b>이에요. 고쳐서 저장하면 바로 바뀌어요.
             </>
           ) : (
             <>
-              가이드북에서 <b>봉사 운영 정보만</b> 뽑아낸 것입니다. 틀린 곳이 있으면 고쳐 주세요. 저장해야 챗봇이
-              읽습니다. 비어 있으면 직접 적어 넣어도 됩니다.
+              가이드북에서 <b>봉사 운영 정보만</b> 뽑아낸 거예요. 틀린 곳이 있으면 고쳐 주세요. 저장해야 챗봇이
+              읽어요. 비어 있으면 직접 적어 넣어도 돼요.
             </>
           )}
         </InfoText>
@@ -616,34 +670,28 @@ function ReviewModal({
           value={text}
           onChange={(e) => setText(e.target.value)}
           rows={14}
+          aria-label={`${teamName} 챗봇 요약 내용`}
           placeholder={'## 봉사 주기\n- 매주 토요일\n\n## 신청 방법\n- 단톡방 공지를 보고 카페 댓글로 신청'}
         />
 
         <div className="text-[12px] text-ink-500">
-          이름·전화번호 같은 개인정보는 넣지 마세요. 나머지 가이드북 내용은 부원이 파일을 직접 봅니다.
+          이름·전화번호 같은 개인정보는 넣지 마세요. 나머지 가이드북 내용은 부원이 파일을 직접 봐요.
         </div>
 
         {error ? <ErrorText>{error}</ErrorText> : null}
 
         {pii ? (
-          <div className="rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-700">
-            개인정보로 보이는 것이 있습니다: {pii.map((f) => f.label).join(', ')}.
+          <div className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-[13px] text-amber-700">
+            개인정보로 보이는 것이 있어요: {pii.map((f) => f.label).join(', ')}.
             <br />
-            지우고 저장하는 것을 권합니다. 그대로 두면 챗봇이 읽는 자료에 들어갑니다.
+            지우고 저장하는 것을 권해요. 그대로 두면 챗봇이 읽는 자료에 들어가요.
             <div className="mt-2">
-              <SecondaryButton disabled={saving} onClick={() => void save(true)}>
-                확인했습니다, 그대로 저장
+              <SecondaryButton type="button" disabled={saving} onClick={() => void save(true)}>
+                확인했어요, 그대로 저장
               </SecondaryButton>
             </div>
           </div>
         ) : null}
-
-        <div className="flex justify-end gap-2">
-          <SecondaryButton onClick={onClose}>닫기</SecondaryButton>
-          <Button disabled={saving || text.trim().length < 20} onClick={() => void save(false)}>
-            {saving ? '저장 중…' : reflected ? '고친 내용 저장' : '챗봇에 반영'}
-          </Button>
-        </div>
       </div>
     </Modal>
   );
@@ -658,9 +706,15 @@ function ReviewModal({
 function PdfView({ url }: { url: string }) {
   return (
     <div className="space-y-3">
-      <iframe src={url} title="가이드북" className="h-[70vh] w-full rounded-lg border border-ink-200" />
+      <iframe src={url} title="가이드북" className="h-[70vh] w-full rounded-xl border border-ink-200" />
       <div className="flex justify-end">
-        <a href={url} target="_blank" rel="noopener noreferrer" className="text-[13px] text-brand-600 underline">
+        <a
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-tap items-center gap-1.5 rounded-xl px-2 text-[13px] font-semibold text-blue-600 underline underline-offset-2 hover:text-blue-700"
+        >
+          <Icon name="external" size={14} />
           화면에 안 보이면 새 탭에서 열기
         </a>
       </div>

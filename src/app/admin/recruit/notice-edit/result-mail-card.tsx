@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Card, SecondaryButton, StatusMessage } from '@/components/ui';
+import { Button, Card, SecondaryButton, Skeleton, StatusMessage } from '@/components/ui';
+import { Icon } from '@/components/icon';
 import { RESULT_MAIL_STAGES, STAGE_DESC, STAGE_LABEL, type ResultMailStage } from '@/recruit/result-mail-rules';
 
 interface Preview {
@@ -50,15 +51,21 @@ export function ResultMailCard({
   resultPublic: boolean;
 }) {
   const [status, setStatus] = useState<StatusRow[]>([]);
+  const [statusLoading, setStatusLoading] = useState(true);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
   const refresh = useCallback(async () => {
     if (!cohortId) return;
-    const res = await fetch(`/api/recruit/result-mails?cohortId=${cohortId}`);
-    const data = await res.json().catch(() => ({}));
-    if (Array.isArray(data.status)) setStatus(data.status);
+    setStatusLoading(true);
+    try {
+      const res = await fetch(`/api/recruit/result-mails?cohortId=${cohortId}`);
+      const data = await res.json().catch(() => ({}));
+      if (Array.isArray(data.status)) setStatus(data.status);
+    } finally {
+      setStatusLoading(false);
+    }
   }, [cohortId]);
 
   useEffect(() => {
@@ -135,21 +142,26 @@ export function ResultMailCard({
           return (
             <div
               key={stage}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cream-200 bg-white p-3"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-ink-200 bg-white p-3.5"
             >
               <div className="min-w-0">
                 <p className="text-[13px] font-bold text-ink-900">{STAGE_LABEL[stage]}</p>
                 {/* 누구에게 가는 안내인지 한 줄. 없으면 셋을 다 눌러야 하는 것으로 보인다 —
                     실제로 서류·면접이 두 통으로 갈려 있던 동안 같은 사람이 두 번 받았다. */}
-                <p className="text-[11px] text-ink-500">{STAGE_DESC[stage]}</p>
-                <p className="text-[11px] text-ink-500">
-                  보냄 {row.sent} · 대기 {row.queued}
-                  {row.failed > 0 && <span className="ml-1 font-semibold text-coral-600">· 실패 {row.failed}</span>}
-                </p>
+                <p className="text-[12px] text-ink-500">{STAGE_DESC[stage]}</p>
+                {statusLoading ? (
+                  <Skeleton className="mt-1 h-3.5 w-24" />
+                ) : (
+                  <p className="mt-0.5 text-[12px] tabular-nums text-ink-500">
+                    보냄 {row.sent} · 대기 {row.queued}
+                    {row.failed > 0 && <span className="ml-1 font-semibold text-coral-600">· 실패 {row.failed}</span>}
+                  </p>
+                )}
               </div>
               {locked ? (
-                <span className="text-[11px] font-semibold text-ink-400">
-                  {SWITCH_NAME[stage === 'final' ? 'resultPublic' : 'schedulePublic']}를 먼저 켜세요
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-ink-500">
+                  <Icon name="lock" size={13} />
+                  {SWITCH_NAME[stage === 'final' ? 'resultPublic' : 'schedulePublic']}를 먼저 켜 주세요
                 </span>
               ) : (
                 <SecondaryButton type="button" disabled={busy || !cohortId} onClick={() => void loadPreview(stage)}>
@@ -198,9 +210,9 @@ export function ResultMailCard({
             )}
           </ul>
           {preview.stage === 'interview' && preview.toQueue === 0 && (
-            <p className="text-[12px] text-ink-600">
-              서류 결과 안내를 보낸 뒤로 <strong>면접 일시·장소가 바뀐 사람이 없습니다.</strong> 보낼 안내가 없으니
-              그대로 두시면 됩니다.
+            <p className="text-[12px] text-ink-700">
+              서류 결과 안내를 보낸 뒤로 <strong>면접 일시·장소가 바뀐 사람이 없어요.</strong> 보낼 안내가 없으니
+              그대로 두시면 돼요.
             </p>
           )}
           <div className="flex flex-wrap items-center gap-2 pt-1">

@@ -3,7 +3,8 @@ import { HelpButton } from '@/components/help-button';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiGet, apiPost, errorMessage } from '@/lib/api';
-import { Button, Card, ErrorText, Field, InfoText, Input, SecondaryButton, Select } from '@/components/ui';
+import { Button, Card, DangerButton, ErrorText, Field, InfoText, Input, SecondaryButton, Select } from '@/components/ui';
+import { Icon } from '@/components/icon';
 import { AutoGrowTextarea } from '@/components/auto-grow-textarea';
 import { Modal } from '@/components/modal';
 // 미리보기는 예약 큐와 공용 — 두 곳이 갈라지지 않게 한 곳에 둔다.
@@ -57,29 +58,29 @@ function PlaceholderGuide() {
     <div className="overflow-hidden rounded-2xl border border-coral-100 bg-white shadow-card">
       <div className="border-b border-coral-100 bg-coral-50 px-4 py-3.5">
         <div className="flex items-center gap-2">
-          <code className="rounded-md bg-white px-1.5 py-0.5 text-[13px] font-bold text-coral-700 shadow-sm">{'{{  }}'}</code>
-          <span className="text-[15px] font-bold text-ink-900">이 표시, 그냥 두면 알아서 채워집니다</span>
+          <code className="rounded-lg bg-white px-1.5 py-0.5 text-[13px] font-bold text-coral-700 shadow-card">{'{{  }}'}</code>
+          <span className="text-[15px] font-bold text-ink-900">이 표시, 그냥 두면 알아서 채워져요</span>
         </div>
         <p className="mt-1.5 text-[13px] leading-relaxed text-ink-700">
-          제목·본문에 아래 표시를 그대로 넣어 두면, 공지가 카페에 올라가는 순간 진짜 값으로 바뀝니다.
-          날짜·정원처럼 회차마다 달라지는 건 직접 쓰지 말고 표시만 넣어 두면 됩니다.
+          제목·본문에 아래 표시를 그대로 넣어 두면, 공지가 카페에 올라가는 순간 진짜 값으로 바뀌어요.
+          날짜·정원처럼 회차마다 달라지는 건 직접 쓰지 말고 표시만 넣어 두면 돼요.
         </p>
       </div>
       <ul className="grid gap-x-5 gap-y-2.5 px-4 py-3.5 sm:grid-cols-2">
         {PLACEHOLDERS.map((p) => (
           <li key={p.key} className="flex items-baseline gap-2">
-            <code className="shrink-0 rounded-md bg-cream-100 px-1.5 py-0.5 text-[12px] font-semibold text-coral-700">
+            <code className="shrink-0 rounded-lg bg-cream-100 px-1.5 py-0.5 text-[12px] font-semibold text-coral-700">
               {`{{${p.key}}}`}
             </code>
             <span className="min-w-0">
               <span className="text-[13px] font-medium text-ink-900">{p.label}</span>
-              <span className="ml-1.5 text-[12px] text-ink-400">→ {p.example}</span>
+              <span className="ml-1.5 text-[12px] text-ink-500">→ {p.example}</span>
             </span>
           </li>
         ))}
       </ul>
-      <p className="border-t border-cream-200 bg-cream-25 px-4 py-2.5 text-[12px] leading-relaxed text-ink-500">
-        장소처럼 늘 똑같은 내용은 표시 없이 그냥 글자로 적으면 됩니다.
+      <p className="border-t border-ink-100 bg-cream-25 px-4 py-2.5 text-[12px] leading-relaxed text-ink-500">
+        장소처럼 늘 똑같은 내용은 표시 없이 그냥 글자로 적으면 돼요.
       </p>
     </div>
   );
@@ -207,12 +208,12 @@ export function NewReservationForm() {
         place: kind === 'volunteer' ? r.place.trim() || null : null,
         };
       });
-    if (occurrences.length === 0) return setError('업로드 시각(또는 봉사 일자)을 최소 1개 입력하세요.');
+    if (occurrences.length === 0) return setError('업로드 시각(또는 봉사 일자)을 최소 1개 입력해 주세요.');
     // 장소·정원이 비면 만들자마자 '작성중'이 되어 공지가 나가지 않는다. 만들기 전에 막는다
     // (예전에는 양식을 안 고르면 장소를 넣을 칸 자체가 없어서 반드시 이렇게 됐다).
     if (kind === 'volunteer') {
-      if (occurrences.some((o) => !o.place)) return setError('봉사 장소를 입력하세요. 비어 있으면 공지가 올라가지 않습니다.');
-      if (occurrences.some((o) => !o.capacity)) return setError('정원을 입력하세요. 비어 있으면 공지가 올라가지 않습니다.');
+      if (occurrences.some((o) => !o.place)) return setError('봉사 장소를 입력해 주세요. 비어 있으면 공지가 올라가지 않아요.');
+      if (occurrences.some((o) => !o.capacity)) return setError('정원을 입력해 주세요. 비어 있으면 공지가 올라가지 않아요.');
     }
     setBusy(true);
     const r = await apiPost<{ ids: string[]; skipped?: { publishAt: string; conflictTitle: string }[] }>('/api/reservations', {
@@ -235,7 +236,7 @@ export function NewReservationForm() {
         .map((s) => `• ${new Date(s.publishAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'short', timeStyle: 'short' })} — 이미 "${s.conflictTitle}" 예약이 있습니다`)
         .join('\n');
       setError(
-        `${r.data.ids.length}건을 만들었고, ${skipped.length}건은 시각이 겹쳐 만들지 않았습니다.\n${lines}\n\n겹친 회차는 시각을 바꿔 다시 추가해 주세요.`
+        `${r.data.ids.length}건을 만들었고, ${skipped.length}건은 시각이 겹쳐 만들지 않았어요.\n${lines}\n\n겹친 회차는 시각을 바꿔 다시 추가해 주세요.`
       );
       return;
     }
@@ -248,12 +249,19 @@ export function NewReservationForm() {
 
   return (
     <div className="space-y-4">
+      <a
+        href="/reservations"
+        className="-ml-1.5 inline-flex min-h-tap items-center gap-1 rounded-xl px-1.5 text-[13px] font-semibold text-ink-500 no-underline transition-colors hover:text-ink-900 hover:no-underline"
+      >
+        <Icon name="chevronRight" size={14} className="rotate-180" />
+        예약 큐
+      </a>
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-[22px] font-bold text-ink-900">새 예약</h1>
         <HelpButton screen="reservations-new" />
       </div>
       <PlaceholderGuide />
-      <Card className="space-y-3">
+      <Card className="space-y-4">
         <Field label="종류">
           <Select value={kind} onChange={(e) => setKind(e.target.value as 'general' | 'volunteer')}>
             <option value="general">일반 공지</option>
@@ -281,7 +289,7 @@ export function NewReservationForm() {
         ) : null}
 
         {kind === 'volunteer' ? (
-          <Field label="팀">
+          <Field label="팀" required>
             <Select loading={listsLoading} value={teamId} onChange={(e) => setTeamId(e.target.value)}>
               <option value="">선택</option>
               {teams.map((t) => (
@@ -295,9 +303,10 @@ export function NewReservationForm() {
 
         <Field
           label="게시판"
+          required
           hint={
             !listsLoading && boards.length === 0
-              ? '봇 글쓰기 가능한 게시판이 없습니다(게시판 메뉴에서 추가).'
+              ? '봇 글쓰기 가능한 게시판이 없어요(게시판 메뉴에서 추가해 주세요).'
               : undefined
           }
         >
@@ -311,26 +320,34 @@ export function NewReservationForm() {
           </Select>
         </Field>
 
-        <Field label="제목">
+        <Field label="제목" required>
           <Input value={title} onChange={(e) => setTitle(e.target.value)} />
         </Field>
         <Field label="본문">
           <AutoGrowTextarea value={contentMd} onChange={(e) => setContentMd(e.target.value)} />
         </Field>
 
-        <div className="space-y-2">
-          <div className="text-sm font-medium text-ink-700">
-            업로드 일정 (여러 개 추가하면 각각 별도 예약으로 생성됩니다)
+        <div className="space-y-2.5">
+          <div className="text-sm font-semibold text-ink-900">
+            업로드 일정 <span className="font-normal text-ink-500">(여러 개 추가하면 각각 별도 예약으로 만들어져요)</span>
           </div>
           {selectedTemplate ? (
             <p className="text-[13px] text-ink-500">
-              집합 시간·업로드 시각·정원은 "{selectedTemplate.name}" 양식 값으로 채워집니다. 이 회차만 다르면 고치세요.
+              집합 시간·업로드 시각·정원은 &ldquo;{selectedTemplate.name}&rdquo; 양식 값으로 채워져요. 이 회차만 다르면 고쳐 주세요.
             </p>
           ) : null}
           {rows.map((r, i) => (
-            <div key={i} className="space-y-2 rounded-md border border-ink-200 p-2">
+            <div key={i} className="space-y-3 rounded-xl border border-ink-200 bg-cream-25 p-3.5">
+              {rows.length > 1 ? (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-ink-500">일정 {i + 1}</span>
+                  <DangerButton type="button" onClick={() => removeRow(i)}>
+                    이 일정 삭제
+                  </DangerButton>
+                </div>
+              ) : null}
               {/* 실제로 고르는 값 — 날짜 둘. 나머지는 양식에서 채워진다. */}
-              <div className="grid grid-cols-2 gap-2">
+              <div className={kind === 'volunteer' ? 'grid gap-3 sm:grid-cols-2' : ''}>
                 {kind === 'volunteer' ? (
                   <Field label="봉사 일자">
                     <Input type="date" value={r.eventDate} onChange={(e) => setRow(i, 'eventDate', e.target.value)} />
@@ -341,57 +358,56 @@ export function NewReservationForm() {
                 </Field>
               </div>
               {/* 양식에서 채워진 값 — 이 회차만 다르면 고치면 된다. */}
-              <div className="flex flex-wrap items-end gap-2">
+              <div className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.4fr_5.5rem_auto]">
                 {kind === 'volunteer' ? (
-                  <div className="w-32">
-                    <Field label="집합 시간">
-                      <TimeSelect value={r.meetTime} onChange={(v) => setRow(i, 'meetTime', v)} />
-                    </Field>
-                  </div>
-                ) : null}
-                <div className="w-32">
-                  <Field label="업로드 시각">
-                    <TimeSelect value={r.publishTime} onChange={(v) => setRow(i, 'publishTime', v)} warnEarlyMorning />
+                  <Field label="집합 시간">
+                    <TimeSelect value={r.meetTime} onChange={(v) => setRow(i, 'meetTime', v)} />
                   </Field>
-                </div>
+                ) : null}
+                <Field label="업로드 시각">
+                  <TimeSelect value={r.publishTime} onChange={(v) => setRow(i, 'publishTime', v)} warnEarlyMorning />
+                </Field>
                 {kind === 'volunteer' ? (
                   <>
                     {/* 장소는 예전에 양식에서만 왔다 — 양식을 안 고르면 넣을 칸이 없어
                         만들자마자 '작성중'이 됐다(2026-07-31). 정원과 같은 자리에 둔다. */}
-                    <div className="w-44">
-                      <Field label="봉사 장소">
-                        <Input value={r.place} onChange={(e) => setRow(i, 'place', e.target.value)} />
-                      </Field>
-                    </div>
-                    <div className="w-20">
-                      <Field label="정원">
-                        <Input
-                          inputMode="numeric"
-                          value={r.capacity}
-                          onChange={(e) => setRow(i, 'capacity', e.target.value.replace(/\D/g, ''))}
-                          placeholder="20"
-                        />
-                      </Field>
-                    </div>
+                    <Field label="봉사 장소" required>
+                      <Input value={r.place} onChange={(e) => setRow(i, 'place', e.target.value)} />
+                    </Field>
+                    <Field label="정원" required>
+                      <Input
+                        inputMode="numeric"
+                        value={r.capacity}
+                        onChange={(e) => setRow(i, 'capacity', e.target.value.replace(/\D/g, ''))}
+                        placeholder="20"
+                      />
+                    </Field>
                   </>
                 ) : null}
-                <PreviewButton onClick={() => setOpenPreview(i)} />
+                <div className="sm:pt-[26px]">
+                  <PreviewButton onClick={() => setOpenPreview(i)} />
+                </div>
               </div>
-              {rows.length > 1 ? (
-                <button className="text-xs text-coral-600 underline" onClick={() => removeRow(i)}>
-                  이 일정 삭제
-                </button>
-              ) : null}
             </div>
           ))}
-          <SecondaryButton onClick={addRow}>+ 일정 추가</SecondaryButton>
+          <SecondaryButton type="button" onClick={addRow}>
+            <Icon name="plus" size={15} />
+            일정 추가
+          </SecondaryButton>
         </div>
 
         <ErrorText>{error}</ErrorText>
-        <Button disabled={busy || !canSubmit} onClick={submit}>
-          {busy ? '생성 중…' : '예약 생성'}
-        </Button>
-        <InfoText>생성 후 실제 업로드 전에 수정 가능</InfoText>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="button" disabled={busy || !canSubmit} onClick={submit}>
+            {busy ? '생성 중…' : '예약 생성'}
+          </Button>
+          {!canSubmit ? (
+            <span className="text-[13px] text-ink-500">
+              {kind === 'volunteer' ? '팀·게시판·제목' : '게시판·제목'}을 채우면 예약할 수 있어요.
+            </span>
+          ) : null}
+        </div>
+        <InfoText>만든 뒤에도 실제 업로드 전까지는 언제든 수정할 수 있어요.</InfoText>
       </Card>
 
       {openPreview !== null && rows[openPreview] ? (

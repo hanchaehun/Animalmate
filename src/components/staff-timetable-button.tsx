@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Modal } from './modal';
 import { Icon } from './icon';
-import { SecondaryButton, ToolbarButton } from './ui';
+import { SecondaryButton, TableSkeleton, ToolbarButton } from './ui';
 import { buildDutyRows, type DutyRow } from '@/recruit/duty-rules';
 import { timeAxisOf } from '@/recruit/timetable';
 import {
@@ -124,7 +124,7 @@ function StaffTimetableModal({
           <p className="text-xs text-ink-500">
             회장단이 배정한 <strong>면접관·대기실 업무</strong>입니다. 지원자 이름은 넣지 않았습니다.
             {missing > 0 && (
-              <span className="ml-2 inline-flex items-center rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700">
+              <span className="ml-2 inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700">
                 <Icon name="alert" size={12} className="inline" /> 면접관 미정 {missing}칸
               </span>
             )}
@@ -140,10 +140,10 @@ function StaffTimetableModal({
             {error}
           </p>
         ) : !data ? (
-          <p className="py-10 text-center text-sm text-ink-400">불러오는 중…</p>
+          <TableSkeleton rows={5} label="시간표 불러오는 중" />
         ) : days.length === 0 ? (
-          <p className="py-10 text-center text-sm text-ink-400">
-            아직 만든 면접 조가 없습니다. “3. 면접 배정”에서 조를 먼저 만들어 주세요.
+          <p className="py-10 text-center text-sm text-ink-500">
+            아직 만든 면접 조가 없어요. &ldquo;3. 면접 배정&rdquo;에서 조를 먼저 만들어 주세요.
           </p>
         ) : (
           days.map((day) => {
@@ -159,16 +159,16 @@ function StaffTimetableModal({
                 <h3 className="text-sm font-bold text-ink-900">{day.dateLabel}</h3>
 
                 {/* 조가 많으면 가로로 넘친다 — 표 안에서만 스크롤시킨다(페이지를 밀지 않는다). */}
-                <div className="overflow-x-auto rounded-xl border border-cream-200">
+                <div className="overflow-x-auto rounded-xl border border-ink-200">
                   <table className="w-full border-collapse text-left text-xs">
                     <thead>
                       {/* 면접 칸과 대기실 칸은 하는 일이 다르다 — 머리를 두 줄로 나눠 묶음을 먼저 알린다. */}
                       <tr className="bg-cream-100">
-                        <th className="w-28 border-b border-cream-200 p-2" />
+                        <th className="w-28 border-b border-ink-200 p-2" />
                         {day.panels.length > 0 && (
                           <th
                             colSpan={day.panels.length}
-                            className="border-b border-l border-cream-200 p-2 text-center font-bold text-ink-900"
+                            className="border-b border-l border-ink-200 p-2 text-center font-bold text-ink-900"
                           >
                             면접관
                           </th>
@@ -176,18 +176,18 @@ function StaffTimetableModal({
                         {(roles.length > 0 || hasNote) && (
                           <th
                             colSpan={roles.length + (hasNote ? 1 : 0)}
-                            className="border-b border-l border-cream-200 bg-blue-50/60 p-2 text-center font-bold text-blue-800"
+                            className="border-b border-l border-ink-200 bg-blue-50/70 p-2 text-center font-bold text-blue-800"
                           >
                             대기실 업무
                           </th>
                         )}
                       </tr>
                       <tr className="bg-cream-50">
-                        <th className="whitespace-nowrap border-b border-cream-200 p-2 font-bold text-ink-900">시간</th>
+                        <th className="whitespace-nowrap border-b border-ink-200 p-2 font-bold text-ink-900">시간</th>
                         {day.panels.map((panel) => (
                           <th
                             key={panel}
-                            className="whitespace-nowrap border-b border-l border-cream-200 p-2 font-semibold text-ink-700"
+                            className="whitespace-nowrap border-b border-l border-ink-200 p-2 font-semibold text-ink-700"
                           >
                             {panel}
                           </th>
@@ -195,13 +195,13 @@ function StaffTimetableModal({
                         {roles.map((role) => (
                           <th
                             key={role}
-                            className="whitespace-nowrap border-b border-l border-cream-200 bg-blue-50/40 p-2 font-semibold text-blue-800"
+                            className="whitespace-nowrap border-b border-l border-ink-200 bg-blue-50/40 p-2 font-semibold text-blue-800"
                           >
                             {role}
                           </th>
                         ))}
                         {hasNote && (
-                          <th className="whitespace-nowrap border-b border-l border-cream-200 bg-blue-50/40 p-2 font-semibold text-blue-800">
+                          <th className="whitespace-nowrap border-b border-l border-ink-200 bg-blue-50/40 p-2 font-semibold text-blue-800">
                             전원 공지
                           </th>
                         )}
@@ -209,14 +209,14 @@ function StaffTimetableModal({
                     </thead>
                     <tbody>
                       {day.rows.map((row) => (
-                        <tr key={row.startsAtMs}>
-                          <td className="whitespace-nowrap border-b border-cream-100 p-2 font-mono text-[11px] font-semibold text-ink-700">
+                        <tr key={row.startsAtMs} className="transition-colors hover:bg-cream-25">
+                          <td className="whitespace-nowrap border-b border-ink-100 p-2 font-mono text-[11px] font-semibold tabular-nums text-ink-700">
                             {row.timeLabel}
                           </td>
                           {day.panels.map((panel) => {
                             const cell = row.byPanel[panel];
                             return (
-                              <td key={panel} className="whitespace-nowrap border-b border-l border-cream-100 p-2">
+                              <td key={panel} className="whitespace-nowrap border-b border-l border-ink-100 p-2">
                                 {/* 조가 이 시간대를 비운 것(칸 없음)과 면접관을 아직 안 정한 것은
                                     다른 사실이다. 앞은 '—', 뒤는 '미정'으로 나눠 적는다. */}
                                 {!cell ? (
@@ -232,13 +232,13 @@ function StaffTimetableModal({
                           {roles.map((role) => (
                             <td
                               key={role}
-                              className="whitespace-nowrap border-b border-l border-cream-100 bg-blue-50/20 p-2 text-ink-900"
+                              className="whitespace-nowrap border-b border-l border-ink-100 bg-blue-50/20 p-2 text-ink-900"
                             >
                               {row.duties[role] ?? <span className="text-ink-300">—</span>}
                             </td>
                           ))}
                           {hasNote && (
-                            <td className="border-b border-l border-cream-100 bg-cream-100 p-2 font-semibold text-ink-700">
+                            <td className="border-b border-l border-ink-100 bg-cream-100 p-2 font-semibold text-ink-700">
                               {row.allNote ?? <span className="font-normal text-ink-300">—</span>}
                             </td>
                           )}

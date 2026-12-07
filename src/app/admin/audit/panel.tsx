@@ -1,7 +1,19 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { apiGet } from '@/lib/api';
-import { Card, ErrorText, InfoText, TableCards, RowCard, CardField, CardBlock, ToolbarSelect, ToolbarButton, SecondaryButton } from '@/components/ui';
+import {
+  EmptyState,
+  ErrorText,
+  InfoText,
+  TableCards,
+  TableSkeleton,
+  RowCard,
+  CardField,
+  CardBlock,
+  ToolbarSelect,
+  ToolbarButton,
+  SecondaryButton,
+} from '@/components/ui';
 import { AUDIT_GROUPS, describeAction, parseAction } from '@/auth/audit-view';
 
 interface Row {
@@ -56,10 +68,10 @@ function Marks({ action }: { action: string }) {
   return (
     <span className="ml-1.5 inline-flex gap-1 align-middle">
       {high ? (
-        <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-800">주의</span>
+        <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-700">주의</span>
       ) : null}
       {override ? (
-        <span className="rounded-md bg-violet-100 px-1.5 py-0.5 text-[11px] font-bold text-violet-800">권한 우선</span>
+        <span className="rounded-md bg-blue-100 px-1.5 py-0.5 text-[11px] font-bold text-blue-700">권한 우선</span>
       ) : null}
     </span>
   );
@@ -70,7 +82,7 @@ function Changes({ row }: { row: Row }) {
   const after = pairs(row.after);
   if (before.length === 0 && after.length === 0) return <span className="text-ink-500">—</span>;
   return (
-    <div className="space-y-1 text-[12px]">
+    <div className="space-y-1 break-words text-[12px]">
       {before.length > 0 ? (
         <div className="text-ink-500">
           <span className="font-semibold">이전</span> {before.map((p) => `${p.k}=${p.v}`).join(' · ')}
@@ -95,7 +107,8 @@ export function AuditPanel() {
   const [days, setDays] = useState('30');
   const [high, setHigh] = useState(false);
   const [auto, setAuto] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(true);
+  const [loadedOnce, setLoadedOnce] = useState(false);
   const [error, setError] = useState('');
 
   const query = useCallback(
@@ -118,6 +131,7 @@ export function AuditPanel() {
       setError('');
       const r = await apiGet<Page>(query(next));
       setBusy(false);
+      setLoadedOnce(true);
       if (!r.ok) return setError('기록을 불러오지 못했어요.');
       setRows((prev) => (next ? [...prev, ...r.data.rows] : r.data.rows));
       setTotal(r.data.total);
@@ -165,13 +179,18 @@ export function AuditPanel() {
         </ToolbarSelect>
         <ToolbarButton
           type="button"
+          active={high}
+          tone="amber"
+          aria-pressed={high}
           onClick={() => setHigh((v) => !v)}
-          className={high ? 'border-amber-500 bg-amber-50 text-amber-900' : ''}
         >
           주의 표시만
         </ToolbarButton>
         <ToolbarButton
           type="button"
+          active={auto}
+          tone="blue"
+          aria-pressed={auto}
           onClick={() => {
             // 자동 작업을 끄면서 분류가 cron 이면 목록이 통째로 빈다 — 함께 되돌린다.
             setAuto((v) => {
@@ -179,7 +198,6 @@ export function AuditPanel() {
               return !v;
             });
           }}
-          className={auto ? 'border-blue-500 bg-blue-50 text-blue-900' : ''}
         >
           자동 작업 포함
         </ToolbarButton>
@@ -187,78 +205,90 @@ export function AuditPanel() {
 
       {/* 기본이 "사람이 한 일"이라는 사실을 화면에 적어 둔다 — 안 적으면 크론 기록이 사라진 줄 안다. */}
       <InfoText>
-        {auto
-          ? '크론이 남긴 기록까지 함께 보고 있어요. 대부분이 매분 도는 발행 워커 요약이에요.'
-          : '사람이 한 일만 보여 주고 있어요. 크론이 남긴 것은 `자동 작업 포함`을 눌러서 봐요.'}
+        {auto ? (
+          '크론이 남긴 기록까지 함께 보고 있어요. 대부분이 매분 도는 발행 워커 요약이에요.'
+        ) : (
+          <>
+            사람이 한 일만 보여 주고 있어요. 크론이 남긴 것은 <strong>자동 작업 포함</strong>을 눌러서 봐요.
+          </>
+        )}
       </InfoText>
       <ErrorText>{error}</ErrorText>
 
-      <p className="text-[13px] text-ink-500">
-        조건에 맞는 기록 <strong className="text-ink-900">{total.toLocaleString()}</strong>건 · 아래에 {rows.length}건 보임
-      </p>
+      {loadedOnce ? (
+        <p className="text-[13px] tabular-nums text-ink-500">
+          조건에 맞는 기록 <strong className="text-ink-900">{total.toLocaleString()}</strong>건 · 아래에 {rows.length}건을 보고 있어요
+        </p>
+      ) : null}
 
-      <TableCards
-        table={
-          <table className="w-full border-collapse text-[13px]">
-            <thead>
-              <tr className="border-b border-cream-200 bg-cream-50 text-left text-ink-500">
-                <th className="whitespace-nowrap px-3 py-2 font-semibold">언제</th>
-                <th className="whitespace-nowrap px-3 py-2 font-semibold">누가</th>
-                <th className="px-3 py-2 font-semibold">무엇을</th>
-                <th className="px-3 py-2 font-semibold">바뀐 값</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className="border-b border-cream-100 align-top last:border-0">
-                  <td className="whitespace-nowrap px-3 py-2 text-ink-500">{when(r.at)}</td>
-                  <td className="whitespace-nowrap px-3 py-2 text-ink-900">
-                    {r.actorUserId === null ? (
-                      <span className="text-ink-500">자동 작업</span>
-                    ) : (
-                      (r.actorName ?? '탈퇴한 회원')
-                    )}
-                  </td>
-                  <td className="px-3 py-2 text-ink-900">
+      {!loadedOnce || (busy && rows.length === 0) ? (
+        <TableSkeleton rows={6} label="기록 불러오는 중" />
+      ) : rows.length === 0 ? (
+        <EmptyState icon="layers" title="이 조건에 맞는 기록이 없어요." description="기간이나 분류 필터를 넓혀서 확인해 보세요." />
+      ) : (
+        <div className={busy ? 'opacity-60 transition-opacity' : ''}>
+          <TableCards
+            table={
+              <table className="w-full border-collapse text-[13px]">
+                <thead>
+                  <tr className="border-b border-ink-200 bg-cream-100/80 text-left text-ink-700">
+                    <th className="whitespace-nowrap px-3.5 py-2.5 font-semibold">언제</th>
+                    <th className="whitespace-nowrap px-3.5 py-2.5 font-semibold">누가</th>
+                    <th className="px-3.5 py-2.5 font-semibold">무엇을</th>
+                    <th className="px-3.5 py-2.5 font-semibold">바뀐 값</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.id} className="border-b border-ink-100 align-top transition-colors last:border-0 hover:bg-cream-25">
+                      <td className="whitespace-nowrap px-3.5 py-2.5 font-mono text-[12px] tabular-nums text-ink-500">
+                        {when(r.at)}
+                      </td>
+                      <td className="whitespace-nowrap px-3.5 py-2.5 text-ink-900">
+                        {r.actorUserId === null ? (
+                          <span className="text-ink-500">자동 작업</span>
+                        ) : (
+                          (r.actorName ?? '탈퇴한 회원')
+                        )}
+                      </td>
+                      <td className="px-3.5 py-2.5 text-ink-900">
+                        {describeAction(r.action)}
+                        <Marks action={r.action} />
+                        <div className="text-[11px] text-ink-500">{r.targetTable}</div>
+                      </td>
+                      <td className="px-3.5 py-2.5">
+                        <Changes row={r} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            }
+            cards={rows.map((r) => (
+              <RowCard
+                key={r.id}
+                title={
+                  <>
                     {describeAction(r.action)}
                     <Marks action={r.action} />
-                    <div className="text-[11px] text-ink-500">{r.targetTable}</div>
-                  </td>
-                  <td className="px-3 py-2">
-                    <Changes row={r} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        }
-        cards={rows.map((r) => (
-          <RowCard
-            key={r.id}
-            title={
-              <>
-                {describeAction(r.action)}
-                <Marks action={r.action} />
-              </>
-            }
-          >
-            <CardField label="언제">{when(r.at)}</CardField>
-            <CardField label="누가">
-              {r.actorUserId === null ? '자동 작업' : (r.actorName ?? '탈퇴한 회원')}
-            </CardField>
-            <CardField label="대상">{r.targetTable}</CardField>
-            <CardBlock label="바뀐 값">
-              <Changes row={r} />
-            </CardBlock>
-          </RowCard>
-        ))}
-      />
-
-      {rows.length === 0 && !busy ? (
-        <Card>
-          <p className="text-[13px] text-ink-500">이 조건에 맞는 기록이 없어요.</p>
-        </Card>
-      ) : null}
+                  </>
+                }
+              >
+                <CardField label="언제">
+                  <span className="font-mono text-[12px] tabular-nums">{when(r.at)}</span>
+                </CardField>
+                <CardField label="누가">
+                  {r.actorUserId === null ? '자동 작업' : (r.actorName ?? '탈퇴한 회원')}
+                </CardField>
+                <CardField label="대상">{r.targetTable}</CardField>
+                <CardBlock label="바뀐 값">
+                  <Changes row={r} />
+                </CardBlock>
+              </RowCard>
+            ))}
+          />
+        </div>
+      )}
 
       {cursor ? (
         <div className="flex justify-center">

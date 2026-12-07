@@ -1,8 +1,22 @@
 'use client';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { apiGet, apiPost, errorMessage } from '@/lib/api';
-import { Button, Card, DangerButton, ErrorText, Field, InfoText, Input, RoleBadge, SecondaryButton, Select } from '@/components/ui';
+import {
+  Button,
+  Card,
+  CardSkeleton,
+  DangerButton,
+  ErrorText,
+  Field,
+  InfoText,
+  Input,
+  RoleBadge,
+  SecondaryButton,
+  Select,
+} from '@/components/ui';
+import { Icon } from '@/components/icon';
 import { Modal } from '@/components/modal';
+import { Toast } from '@/components/toast';
 
 interface UserTeam { teamId: string; teamName: string; position: 'leader' | 'member'; label: string }
 interface Member {
@@ -32,6 +46,7 @@ export function MembersPanel({ isSysadmin, selfUserId }: { isSysadmin: boolean; 
   const [confirmName, setConfirmName] = useState('');
   const [withdrawError, setWithdrawError] = useState('');
   const [withdrawing, setWithdrawing] = useState(false);
+  const [toast, setToast] = useState('');
 
   async function load() {
     const [m, t] = await Promise.all([
@@ -48,13 +63,14 @@ export function MembersPanel({ isSysadmin, selfUserId }: { isSysadmin: boolean; 
     void load();
   }, []);
 
-  async function patchMember(id: string, body: Record<string, unknown>): Promise<boolean> {
+  async function patchMember(id: string, body: Record<string, unknown>, doneMsg = '변경 사항을 저장했어요.'): Promise<boolean> {
     setError('');
     const r = await apiPost(`/api/admin/members/${id}`, body, 'PATCH');
     if (!r.ok) {
       setError(errorMessage(r.data.error));
       return false;
     }
+    setToast(doneMsg);
     await load();
     return true;
   }
@@ -79,6 +95,7 @@ export function MembersPanel({ isSysadmin, selfUserId }: { isSysadmin: boolean; 
     }
     setWithdrawTarget(null);
     setConfirmName('');
+    setToast(`${m.name} 님을 탈퇴 처리했어요.`);
     await load();
   }
 
@@ -95,11 +112,14 @@ export function MembersPanel({ isSysadmin, selfUserId }: { isSysadmin: boolean; 
   }, [members, query]);
 
   const searching = query.trim() !== '';
+  const totalMatched = buckets.member.length + buckets.staff.length + buckets.board.length;
 
   const section = (title: string, list: Member[]) => (
     <RoleSection key={title} title={title} count={list.length} forceOpen={searching}>
       {list.length === 0 ? (
-        <p className="px-1 py-2 text-[13px] text-ink-500">{searching ? '검색 결과 없음' : '없음'}</p>
+        <p className="px-1 py-2 text-[13px] text-ink-500">
+          {searching ? '검색 조건에 맞는 회원이 없어요.' : '아직 등록된 회원이 없어요.'}
+        </p>
       ) : (
         <ul className="space-y-2">
           {list.map((m) => (
@@ -109,7 +129,7 @@ export function MembersPanel({ isSysadmin, selfUserId }: { isSysadmin: boolean; 
                 teams={teams}
                 isSelf={m.userId === selfUserId}
                 isSysadmin={isSysadmin}
-                onPatch={(b) => patchMember(m.userId, b)}
+                onPatch={(b, msg) => patchMember(m.userId, b, msg)}
                 onWithdraw={() => {
                   setWithdrawTarget(m);
                   setConfirmName('');
@@ -131,16 +151,36 @@ export function MembersPanel({ isSysadmin, selfUserId }: { isSysadmin: boolean; 
       </div>
       <ErrorText>{error}</ErrorText>
 
-      <TeamsSection teams={teams} onChange={load} onError={setError} />
+      <TeamsSection teams={teams} onChange={load} onError={setError} onToast={setToast} />
 
-      <Field label="회원 검색">
-        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="이름·이메일·전화로 검색" />
+      <Field
+        label="회원 검색"
+        hint={searching ? `전체 ${members.length}명 중 ${totalMatched}명이 일치해요.` : undefined}
+      >
+        <div className="relative">
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="이름·이메일·전화로 검색"
+            className={searching ? 'pr-11' : ''}
+          />
+          {searching ? (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              aria-label="검색어 지우기"
+              className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-ink-500 transition-colors hover:bg-cream-100 hover:text-ink-900"
+            >
+              <Icon name="x" size={16} />
+            </button>
+          ) : null}
+        </div>
       </Field>
 
       {loading ? (
-        <InfoText>불러오는 중…</InfoText>
+        <CardSkeleton rows={3} label="회원 명단 불러오는 중" />
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-3">
           {section('부원', buckets.member)}
           {section('운영진', buckets.staff)}
           {section('회장단', buckets.board)}
@@ -148,12 +188,30 @@ export function MembersPanel({ isSysadmin, selfUserId }: { isSysadmin: boolean; 
       )}
 
       {withdrawTarget ? (
-        <Modal title={`${withdrawTarget.name} 님을 탈퇴 처리할까요?`} onClose={() => setWithdrawTarget(null)}>
+        <Modal
+          title={`${withdrawTarget.name} 님을 탈퇴 처리할까요?`}
+          onClose={() => setWithdrawTarget(null)}
+          footer={
+            <div className="flex gap-2">
+              <SecondaryButton type="button" onClick={() => setWithdrawTarget(null)} disabled={withdrawing} className="flex-1">
+                돌아가기
+              </SecondaryButton>
+              <DangerButton
+                type="button"
+                disabled={withdrawing || confirmName.trim() !== withdrawTarget.name.trim()}
+                onClick={confirmWithdraw}
+                className="flex-1"
+              >
+                {withdrawing ? '처리 중…' : '탈퇴 처리'}
+              </DangerButton>
+            </div>
+          }
+        >
           <div className="space-y-4">
             <ul className="space-y-1.5 text-[13px] leading-relaxed text-ink-700">
-              <li>· 이름·이메일·전화번호가 지워지고 계정이 영구 잠깁니다. <strong>되돌릴 수 없습니다.</strong></li>
-              <li>· 작성했던 예약·양식·문서는 남고, 작성자만 &lsquo;탈퇴한 회원&rsquo;으로 바뀝니다.</li>
-              <li>· 잠시 활동을 쉬는 경우라면 탈퇴 대신 <strong>비활성화</strong>를 쓰세요(되돌릴 수 있어요).</li>
+              <li>· 이름·이메일·전화번호가 지워지고 계정이 영구 잠겨요. <strong>되돌릴 수 없어요.</strong></li>
+              <li>· 작성했던 예약·양식·문서는 남고, 작성자만 &lsquo;탈퇴한 회원&rsquo;으로 바뀌어요.</li>
+              <li>· 잠시 활동을 쉬는 경우라면 탈퇴 대신 <strong>비활성화</strong>를 써 주세요(되돌릴 수 있어요).</li>
             </ul>
             <Field label={`계속하려면 회원 이름 "${withdrawTarget.name}"을(를) 그대로 입력해 주세요`}>
               <Input
@@ -164,18 +222,10 @@ export function MembersPanel({ isSysadmin, selfUserId }: { isSysadmin: boolean; 
               />
             </Field>
             <ErrorText>{withdrawError}</ErrorText>
-            <div className="flex justify-end gap-2">
-              <SecondaryButton onClick={() => setWithdrawTarget(null)}>돌아가기</SecondaryButton>
-              <DangerButton
-                disabled={withdrawing || confirmName.trim() !== withdrawTarget.name.trim()}
-                onClick={confirmWithdraw}
-              >
-                {withdrawing ? '처리 중…' : '탈퇴 처리'}
-              </DangerButton>
-            </div>
           </div>
         </Modal>
       ) : null}
+      <Toast text={toast} onDone={() => setToast('')} />
     </div>
   );
 }
@@ -186,11 +236,16 @@ function RoleSection({ title, count, forceOpen, children }: { title: string; cou
   const isOpen = forceOpen || open;
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2 rounded-xl border border-ink-200 bg-white px-4 py-2.5 shadow-card">
         <h2 className="text-base font-semibold text-ink-900">
-          {title} 명단 <span className="text-ink-400">({count})</span>
+          {title} 명단 <span className="font-medium tabular-nums text-ink-500">({count})</span>
         </h2>
-        {!forceOpen ? <SecondaryButton onClick={() => setOpen((v) => !v)}>{open ? '접기' : '열기'}</SecondaryButton> : null}
+        {!forceOpen ? (
+          <SecondaryButton type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+            {open ? '접기' : '열기'}
+            <Icon name="chevronDown" size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+          </SecondaryButton>
+        ) : null}
       </div>
       {isOpen ? children : null}
     </div>
@@ -210,7 +265,7 @@ function MemberCard({
   teams: Team[];
   isSelf: boolean;
   isSysadmin: boolean;
-  onPatch: (body: Record<string, unknown>) => Promise<boolean>;
+  onPatch: (body: Record<string, unknown>, doneMsg?: string) => Promise<boolean>;
   onWithdraw: () => void;
 }) {
   const [confirmRevoke, setConfirmRevoke] = useState(false);
@@ -220,22 +275,27 @@ function MemberCard({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="font-semibold text-ink-900">
-            {m.name} {isSelf ? <span className="text-xs text-ink-400">(나)</span> : null}
+            {m.name} {isSelf ? <span className="text-xs font-medium text-blue-700">(나)</span> : null}
           </div>
-          <div className="text-[13px] text-ink-500">
+          <div className="break-all text-[13px] text-ink-500">
             {m.email}
             {m.phone ? ` · ${m.phone}` : ' · 전화 미입력'}
-            {!m.active ? <span className="text-coral-600"> · 비활성</span> : null}
+            {!m.active ? <span className="font-semibold text-coral-600"> · 비활성</span> : null}
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <RoleBadge role={m.role} />
           {isSelf ? (
-            <span className="text-xs text-ink-400">본인은 변경 불가</span>
+            <span className="text-xs text-ink-500">본인은 변경할 수 없어요</span>
           ) : (
             <>
               <div className="w-28">
-                <Select value={m.role} onChange={(e) => onPatch({ role: e.target.value })}>
+                <Select
+                  uiSize="sm"
+                  aria-label={`${m.name} 역할`}
+                  value={m.role}
+                  onChange={(e) => onPatch({ role: e.target.value }, `${m.name} 님의 역할을 바꿨어요.`)}
+                >
                   {ROLES.map((r) => (
                     <option key={r} value={r} disabled={r === 'sysadmin' && !isSysadmin}>
                       {ROLE_LABEL[r]}
@@ -243,19 +303,31 @@ function MemberCard({
                   ))}
                 </Select>
               </div>
-              <SecondaryButton onClick={() => onPatch({ active: !m.active })}>{m.active ? '비활성화' : '활성화'}</SecondaryButton>
               <SecondaryButton
-                title="이 회원이 로그인한 모든 기기의 세션을 즉시 끊습니다. 다시 로그인해야 합니다."
+                type="button"
+                onClick={() =>
+                  onPatch(
+                    { active: !m.active },
+                    m.active ? `${m.name} 님을 비활성화했어요.` : `${m.name} 님을 활성화했어요.`
+                  )
+                }
+              >
+                {m.active ? '비활성화' : '활성화'}
+              </SecondaryButton>
+              <SecondaryButton
+                type="button"
+                title="이 회원이 로그인한 모든 기기의 세션을 즉시 끊어요. 다시 로그인해야 해요."
+                className={confirmRevoke ? '!border-amber-500 !bg-amber-50 !text-amber-700' : ''}
                 onClick={() => {
                   if (!confirmRevoke) return setConfirmRevoke(true);
                   setConfirmRevoke(false);
-                  onPatch({ revokeSessions: true });
+                  void onPatch({ revokeSessions: true }, `${m.name} 님의 모든 기기 세션을 끊었어요.`);
                 }}
               >
                 {confirmRevoke ? '한 번 더 누르면 실행' : '모든 기기에서 로그아웃'}
               </SecondaryButton>
               {/* 탈퇴는 비활성화 옆에 두되 위험 색으로 구분한다 — 되돌릴 수 있는 조치와 없는 조치. */}
-              <DangerButton title="개인정보를 지우고 계정을 영구 잠급니다. 되돌릴 수 없습니다." onClick={onWithdraw}>
+              <DangerButton type="button" title="개인정보를 지우고 계정을 영구 잠가요. 되돌릴 수 없어요." onClick={onWithdraw}>
                 탈퇴 처리
               </DangerButton>
             </>
@@ -268,7 +340,7 @@ function MemberCard({
         key={`${m.userId}:${m.teams[0]?.teamId ?? ''}:${m.teams[0]?.position ?? ''}:${m.teams[0]?.label ?? ''}`}
         current={m.teams[0]}
         teams={teams}
-        onSave={(a) => onPatch({ teams: a })}
+        onSave={(a) => onPatch({ teams: a }, `${m.name} 님의 소속 팀을 저장했어요.`)}
       />
     </Card>
   );
@@ -375,7 +447,17 @@ function TeamAssign({
 }
 
 // ── 팀 섹션(생성·활성/삭제·미가입자 팀장단) ─────────────────────────────
-function TeamsSection({ teams, onChange, onError }: { teams: Team[]; onChange: () => void; onError: (s: string) => void }) {
+function TeamsSection({
+  teams,
+  onChange,
+  onError,
+  onToast,
+}: {
+  teams: Team[];
+  onChange: () => void;
+  onError: (s: string) => void;
+  onToast: (s: string) => void;
+}) {
   const [name, setName] = useState('');
   const [kind, setKind] = useState('activity');
   const [busy, setBusy] = useState(false);
@@ -388,9 +470,10 @@ function TeamsSection({ teams, onChange, onError }: { teams: Team[]; onChange: (
     setBusy(false);
     if (!r.ok) return onError(errorMessage(r.data.error, r.data.message));
     setName('');
+    onToast('팀을 추가했어요.');
     onChange();
   }
-  async function patchTeam(id: string, body: unknown) {
+  async function patchTeam(id: string, body: unknown, msg = '팀 정보를 저장했어요.') {
     onError('');
     const res = await fetch(`/api/admin/teams/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     if (!res.ok) {
@@ -398,32 +481,37 @@ function TeamsSection({ teams, onChange, onError }: { teams: Team[]; onChange: (
       onError(errorMessage(d.error, d.message));
       return;
     }
+    onToast(msg);
     onChange();
   }
   async function removeTeam(t: Team) {
     // 회차·예약이 걸린 팀은 서버가 막아 주지만, 아직 안 쓴 팀은 클릭 한 번에 사라진다.
-    if (typeof window !== 'undefined' && !window.confirm(`"${t.name}" 팀을 삭제할까요? 되돌릴 수 없습니다.`)) return;
+    if (typeof window !== 'undefined' && !window.confirm(`"${t.name}" 팀을 삭제할까요? 되돌릴 수 없어요.`)) return;
     onError('');
     const res = await fetch(`/api/admin/teams/${t.id}`, { method: 'DELETE' });
     if (!res.ok) {
       const d = await res.json().catch(() => ({}));
       if (d.error === 'team_in_use') {
-        onError(`삭제 불가: 이 팀에 회차 ${d.counts?.events ?? 0} · 예약 ${d.counts?.reservations ?? 0}건이 있어요. 대신 "비활성화"하세요.`);
+        onError(`삭제할 수 없어요: 이 팀에 회차 ${d.counts?.events ?? 0} · 예약 ${d.counts?.reservations ?? 0}건이 있어요. 대신 "비활성화"를 써 주세요.`);
         return;
       }
       onError(errorMessage(d.error, d.message));
       return;
     }
+    onToast(`"${t.name}" 팀을 삭제했어요.`);
     onChange();
   }
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2 rounded-xl border border-ink-200 bg-white px-4 py-2.5 shadow-card">
         <h2 className="text-base font-semibold text-ink-900">
-          팀 <span className="text-ink-400">({teams.length})</span>
+          팀 <span className="font-medium tabular-nums text-ink-500">({teams.length})</span>
         </h2>
-        <SecondaryButton onClick={() => setOpen((v) => !v)}>{open ? '접기' : '팀 관리 열기'}</SecondaryButton>
+        <SecondaryButton type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          {open ? '접기' : '팀 관리 열기'}
+          <Icon name="chevronDown" size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+        </SecondaryButton>
       </div>
       {open ? (
         <div className="space-y-3">
@@ -443,7 +531,7 @@ function TeamsSection({ teams, onChange, onError }: { teams: Team[]; onChange: (
                   </Select>
                 </Field>
               </div>
-              <Button disabled={busy || !name} onClick={create}>
+              <Button type="button" disabled={busy || !name.trim()} onClick={create}>
                 {busy ? '추가 중…' : '추가'}
               </Button>
             </div>
@@ -451,39 +539,61 @@ function TeamsSection({ teams, onChange, onError }: { teams: Team[]; onChange: (
 
           {teams.map((t) => (
             <Card key={t.id} className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold text-ink-900">
-                  {t.name} <span className="text-xs text-ink-500">({KIND_LABEL[t.kind] ?? t.kind})</span>
-                  {!t.isActive ? <span className="ml-1 text-xs text-ink-400">· 비활성</span> : null}
+                  {t.name} <span className="text-xs font-medium text-ink-500">({KIND_LABEL[t.kind] ?? t.kind})</span>
+                  {!t.isActive ? <span className="ml-1.5 text-xs font-medium text-ink-500">· 비활성</span> : null}
                   {t.canEditNotice ? (
-                    <span className="ml-1 rounded-md bg-blue-50 px-1.5 py-0.5 text-[11px] font-bold text-blue-700">공고 편집</span>
+                    <span className="ml-1.5 rounded-lg bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700">공고 편집</span>
                   ) : null}
                 </span>
                 <span className="flex flex-wrap gap-2">
                   {/* 공고 편집 권한 = 신입 모집 0번 화면(공고 글·포스터·지원서 문항·기수)을 이 팀에 연다.
                       팀 이름으로 홍보팀을 알아내지 않고 여기서 손으로 켠다(07-DECISIONS 140). */}
-                  <SecondaryButton onClick={() => patchTeam(t.id, { canEditNotice: !t.canEditNotice })}>
+                  <SecondaryButton
+                    type="button"
+                    onClick={() =>
+                      patchTeam(
+                        t.id,
+                        { canEditNotice: !t.canEditNotice },
+                        t.canEditNotice ? `${t.name}의 공고 편집 권한을 껐어요.` : `${t.name}에 공고 편집 권한을 줬어요.`
+                      )
+                    }
+                  >
                     {t.canEditNotice ? '공고 편집 권한 끄기' : '공고 편집 권한 주기'}
                   </SecondaryButton>
-                  <SecondaryButton onClick={() => patchTeam(t.id, { isActive: !t.isActive })}>{t.isActive ? '비활성화' : '활성화'}</SecondaryButton>
-                  <SecondaryButton onClick={() => removeTeam(t)}>삭제</SecondaryButton>
+                  <SecondaryButton
+                    type="button"
+                    onClick={() =>
+                      patchTeam(
+                        t.id,
+                        { isActive: !t.isActive },
+                        t.isActive ? `${t.name}을 비활성화했어요.` : `${t.name}을 활성화했어요.`
+                      )
+                    }
+                  >
+                    {t.isActive ? '비활성화' : '활성화'}
+                  </SecondaryButton>
+                  <DangerButton type="button" onClick={() => removeTeam(t)}>
+                    삭제
+                  </DangerButton>
                 </span>
               </div>
               {t.kind === 'activity' ? (
                 <ManualLeadersEditor
                   key={`${t.id}:${JSON.stringify(t.leaders ?? [])}`}
                   team={t}
-                  onSave={(leaders) => patchTeam(t.id, { leaders })}
+                  onSave={(leaders) => patchTeam(t.id, { leaders }, `${t.name} 미가입자 팀장단을 저장했어요.`)}
                 />
               ) : null}
             </Card>
           ))}
           <InfoText>
-            팀장단 이름·전화는 회원 각자의 정보에서 자동으로 들어가요. 아래 "미가입자 팀장단"은 앱에 가입하지 않은 사람만 공지에 덧붙일 때 써요.
+            팀장단 이름·전화는 회원 각자의 정보에서 자동으로 들어가요. 아래 &ldquo;미가입자 팀장단&rdquo;은 앱에 가입하지 않은 사람만 공지에 덧붙일 때 써요.
             <br />
-            "공고 편집 권한"을 켜면 그 팀 소속 운영진이 신입 모집 0번 화면을 전부 쓸 수 있어요(홍보팀용) — 공고 글·포스터·지원서 문항,
+            &ldquo;공고 편집 권한&rdquo;을 켜면 그 팀 소속 운영진이 신입 모집 0번 화면을 전부 쓸 수 있어요(홍보팀용) — 공고 글·포스터·지원서 문항,
             기수 생성, 모집 마감 스위치, 합격자 안내문, 지원자 공개 스위치까지요.
-            합격을 <strong>정하는 일</strong>(서류·최종 확정, 면접 배정, 지원자 팀 변경, 자료 폐기)과 기수 삭제는 켜도 회장단만 합니다.
+            합격을 <strong>정하는 일</strong>(서류·최종 확정, 면접 배정, 지원자 팀 변경, 자료 폐기)과 기수 삭제는 켜도 회장단만 해요.
             팀을 비활성화하면 이 권한도 함께 멈춰요.
           </InfoText>
         </div>
@@ -500,28 +610,48 @@ function ManualLeadersEditor({ team, onSave }: { team: Team; onSave: (leaders: M
   const del = (i: number) => setRows((rs) => rs.filter((_, idx) => idx !== i));
 
   return (
-    <div className="space-y-2 rounded-xl bg-cream-100 p-3">
-      <div className="text-sm font-semibold text-ink-700">미가입자 팀장단 (선택)</div>
+    <div className="space-y-2.5 rounded-xl bg-cream-100 p-3.5">
+      <div className="text-sm font-semibold text-ink-900">미가입자 팀장단 (선택)</div>
       <InfoText>앱에 가입하지 않은 사람만 여기 넣어요. 같은 전화번호가 가입 팀장단에 있으면 공지에서 자동으로 하나만 나와요.</InfoText>
       {rows.map((r, i) => (
         <div key={i} className="flex flex-wrap items-center gap-2">
           <div className="w-20 shrink-0">
-            <Input value={r.label} onChange={(e) => set(i, 'label', e.target.value)} placeholder="직함" />
+            <Input
+              aria-label={`팀장단 ${i + 1} 직함`}
+              value={r.label}
+              onChange={(e) => set(i, 'label', e.target.value)}
+              placeholder="직함"
+            />
           </div>
           <div className="min-w-[7rem] flex-1">
-            <Input value={r.name} onChange={(e) => set(i, 'name', e.target.value)} placeholder="이름" />
+            <Input
+              aria-label={`팀장단 ${i + 1} 이름`}
+              value={r.name}
+              onChange={(e) => set(i, 'name', e.target.value)}
+              placeholder="이름"
+            />
           </div>
           <div className="w-40">
-            <Input value={r.phone} onChange={(e) => set(i, 'phone', e.target.value)} placeholder="010-0000-0000" />
+            <Input
+              aria-label={`팀장단 ${i + 1} 전화번호`}
+              value={r.phone}
+              onChange={(e) => set(i, 'phone', e.target.value)}
+              placeholder="010-0000-0000"
+            />
           </div>
-          <button className="shrink-0 text-xs text-coral-600 underline" onClick={() => del(i)}>
+          <DangerButton type="button" onClick={() => del(i)}>
             삭제
-          </button>
+          </DangerButton>
         </div>
       ))}
-      <div className="flex gap-2">
-        <SecondaryButton onClick={add}>+ 추가</SecondaryButton>
-        <Button onClick={() => onSave(rows)}>저장</Button>
+      <div className="flex flex-wrap gap-2">
+        <SecondaryButton type="button" onClick={add}>
+          <Icon name="plus" size={15} />
+          추가
+        </SecondaryButton>
+        <Button type="button" onClick={() => onSave(rows)}>
+          저장
+        </Button>
       </div>
     </div>
   );

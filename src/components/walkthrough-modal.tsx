@@ -95,7 +95,7 @@ export function WalkthroughModal({
       // 본문 칸을 스크롤 상자가 아니라 **높이가 정해진 상자**로 받는다. 아래 flex-1 계산의 전제다.
       fill
       headerExtra={
-        <span className="rounded-lg bg-cream-100 px-2 py-1 font-mono text-xs font-semibold text-ink-600">
+        <span className="rounded-lg bg-cream-100 px-2 py-1 font-mono text-xs font-semibold tabular-nums text-ink-700">
           {i + 1} / {WALK_STEPS.length}
         </span>
       }
@@ -180,7 +180,7 @@ export function WalkthroughModal({
                     `<button>` 안에 `<button>` 은 못 넣으므로 표시만 하는 딱지다. */}
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute right-2.5 top-2.5 flex items-center gap-1 rounded-lg border border-cream-200 bg-white/90 px-2 py-1 text-[11px] font-bold text-ink-600 shadow-card"
+                  className="pointer-events-none absolute right-2.5 top-2.5 flex items-center gap-1 rounded-lg border border-ink-200 bg-white/95 px-2.5 py-1 text-[11px] font-bold text-ink-700 shadow-card"
                 >
                   <Icon name="zoomIn" size={13} />
                   크게 보기

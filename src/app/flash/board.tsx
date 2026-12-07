@@ -5,7 +5,7 @@
 // "지금 신청하면 들어가나?"를 확인하는 것이다. 들어가 봐야 아는 값이면 카드가 하는 일이 없다.
 import { useCallback, useEffect, useState } from 'react';
 import { apiGet } from '@/lib/api';
-import { Card, Button, Banner, InfoText } from '@/components/ui';
+import { Card, CardSkeleton, EmptyState, Button, Banner, InfoText } from '@/components/ui';
 import { Icon } from '@/components/icon';
 import { HelpButton } from '@/components/help-button';
 import type { FlashListItem } from '@/flash/flash';
@@ -44,14 +44,14 @@ export function FlashBoard({ canApprove }: { canApprove: boolean }) {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-[24px] font-bold text-ink-900">번개 게시판</h1>
+        <h1 className="mr-auto text-[22px] font-bold text-ink-900">번개 게시판</h1>
         <HelpButton screen="flash" />
-        <Button onClick={() => setOpening(true)}>
+        <Button type="button" onClick={() => setOpening(true)}>
           <Icon name="plus" size={17} />
           번개 열기
         </Button>
       </div>
-      <InfoText>밥·카페·산책처럼 부원끼리 즉흥으로 여는 모임이에요. 신청은 먼저 보낸 순서대로 자리가 찹니다.</InfoText>
+      <InfoText>밥·카페·산책처럼 부원끼리 즉흥으로 여는 모임이에요. 신청은 먼저 보낸 순서대로 자리가 차요.</InfoText>
 
       {opened ? <Banner kind="success" title="번개를 냈어요">{opened}</Banner> : null}
 
@@ -62,7 +62,7 @@ export function FlashBoard({ canApprove }: { canApprove: boolean }) {
         </Banner>
       ) : null}
 
-      <div className="flex gap-1.5">
+      <div role="tablist" aria-label="번개 범위" className="inline-flex rounded-xl bg-cream-100 p-1">
         {(
           [
             ['upcoming', '다가오는 번개'],
@@ -72,9 +72,11 @@ export function FlashBoard({ canApprove }: { canApprove: boolean }) {
           <button
             key={key}
             type="button"
+            role="tab"
+            aria-selected={scope === key}
             onClick={() => setScope(key)}
-            className={`h-9 rounded-xl px-3.5 text-sm font-semibold transition-colors ${
-              scope === key ? 'bg-blue-50 text-blue-700' : 'text-ink-500 hover:bg-cream-50'
+            className={`min-h-[38px] rounded-lg px-4 text-sm font-semibold transition-all ${
+              scope === key ? 'bg-white text-ink-900 shadow-card' : 'text-ink-500 hover:text-ink-900'
             }`}
           >
             {label}
@@ -83,21 +85,27 @@ export function FlashBoard({ canApprove }: { canApprove: boolean }) {
       </div>
 
       {loading ? (
-        <Card>
-          <p className="text-[15px] text-ink-500">불러오는 중…</p>
-        </Card>
+        <CardSkeleton rows={3} label="번개 목록 불러오는 중" />
       ) : items.length === 0 ? (
-        <Card>
-          <p className="text-[15px] text-ink-500">
-            {scope === 'upcoming' ? '아직 열린 번개가 없어요. 먼저 하나 열어 보세요!' : '지난 번개가 없어요.'}
-          </p>
-        </Card>
+        <EmptyState
+          icon="zap"
+          title={scope === 'upcoming' ? '아직 열린 번개가 없어요.' : '지난 번개가 없어요.'}
+          description={scope === 'upcoming' ? '부원들과 함께하고 싶은 모임이 있다면 먼저 하나 열어 보세요.' : undefined}
+          action={
+            scope === 'upcoming' ? (
+              <Button type="button" onClick={() => setOpening(true)}>
+                <Icon name="plus" size={16} />
+                번개 열기
+              </Button>
+            ) : undefined
+          }
+        />
       ) : (
         <ul className="space-y-3">
           {items.map((f) => (
             <li key={f.id}>
-              <a href={`/flash/${f.id}`} className="block no-underline">
-                <Card className="transition-colors hover:border-blue-300">
+              <a href={`/flash/${f.id}`} className="group block rounded-2xl no-underline hover:no-underline">
+                <Card className="transition-all duration-150 group-hover:border-blue-300 group-hover:shadow-raised">
                   <div className="flex items-start gap-3">
                     <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-amber-50 text-amber-500">
                       <Icon name="zap" size={22} />
@@ -139,10 +147,14 @@ export function FlashBoard({ canApprove }: { canApprove: boolean }) {
                         <SeatSummary confirmed={f.counts.confirmed} waiting={f.counts.waiting} capacity={f.capacity} />
                       </div>
                       {f.hosts.length > 0 ? (
-                        <p className="text-[13px] text-ink-400">여는 사람 {f.hosts.map((h) => h.name).join(', ')}</p>
+                        <p className="text-[13px] text-ink-500">여는 사람 {f.hosts.map((h) => h.name).join(', ')}</p>
                       ) : null}
                     </div>
-                    <Icon name="chevronRight" size={18} className="mt-3 shrink-0 text-ink-300" />
+                    <Icon
+                      name="chevronRight"
+                      size={18}
+                      className="mt-3 shrink-0 text-ink-400 transition-all duration-150 group-hover:translate-x-0.5 group-hover:text-blue-500"
+                    />
                   </div>
                 </Card>
               </a>

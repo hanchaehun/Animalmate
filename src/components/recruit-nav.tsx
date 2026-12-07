@@ -48,9 +48,9 @@ export function RecruitNav({ role, canEditNotice = false }: { role: Role; canEdi
               <li key={link.href}>
                 <span
                   title="회장단만 사용할 수 있는 단계입니다"
-                  className="flex min-h-tap cursor-not-allowed items-center gap-2 rounded-xl border-[1.5px] border-transparent px-3 py-2 text-[13px] font-semibold text-ink-300"
+                  className="flex min-h-tap cursor-not-allowed items-center gap-2 rounded-xl border-[1.5px] border-transparent px-3 py-2 text-[13px] font-semibold text-ink-400"
                 >
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-cream-100 text-[11px] font-bold text-ink-300">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-cream-100 text-[11px] font-bold text-ink-400">
                     {link.step}
                   </span>
                   <span>{link.label}</span>
@@ -68,15 +68,15 @@ export function RecruitNav({ role, canEditNotice = false }: { role: Role; canEdi
                 aria-current={isActive ? 'page' : undefined}
                 // 현재 단계는 색을 채우지 않고 테두리로만 표시한다.
                 // 파란 배경 위 흰 글씨는 이 크기(13px)에서 잘 안 읽혔다.
-                className={`flex min-h-tap items-center gap-2 rounded-xl px-3 py-2 text-[13px] no-underline transition-colors ${
+                className={`flex min-h-tap items-center gap-2 rounded-xl px-3 py-2 text-[13px] no-underline transition-colors hover:no-underline ${
                   isActive
-                    ? 'border-[1.5px] border-ink-900 font-bold text-ink-900'
+                    ? 'border-[1.5px] border-ink-900 bg-cream-50/70 font-bold text-ink-900 hover:text-ink-900'
                     : 'border-[1.5px] border-transparent font-semibold text-ink-500 hover:bg-cream-100 hover:text-ink-900'
                 }`}
               >
                 <span
-                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[11px] font-bold ${
-                    isActive ? 'bg-cream-200 text-ink-900' : 'bg-cream-200 text-ink-700'
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[11px] font-bold tabular-nums ${
+                    isActive ? 'bg-ink-900 text-white' : 'bg-cream-200 text-ink-700'
                   }`}
                 >
                   {link.step}
@@ -88,9 +88,9 @@ export function RecruitNav({ role, canEditNotice = false }: { role: Role; canEdi
         })}
       </ol>
       {!canManage ? (
-        <p className="mt-1.5 px-1 text-[12px] text-ink-400">
-          자물쇠 표시된 단계는 회장단이 진행합니다. 운영진은 서류 심사·면접 콘솔에서 채점하고, 최종 검토를 함께 봅니다.
-          {canEditNotice ? ' 공고 편집 권한이 있어 0번 공고 작성도 맡습니다.' : ''}
+        <p className="mt-1.5 px-1 text-[12px] text-ink-500">
+          자물쇠 표시된 단계는 회장단이 진행해요. 운영진은 서류 심사·면접 콘솔에서 채점하고, 최종 검토를 함께 봐요.
+          {canEditNotice ? ' 공고 편집 권한이 있어 0번 공고 작성도 맡아요.' : ''}
         </p>
       ) : null}
     </nav>

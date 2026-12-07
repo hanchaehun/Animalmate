@@ -136,14 +136,17 @@ export function ConsoleNav({ role, membershipActive = true }: { role: string; me
   // 드롭다운은 바깥을 누르거나 Esc 로 닫힌다. Esc 로 닫을 때는 초점을 버튼으로 돌려준다 —
   // 안 그러면 키보드 사용자의 초점이 사라진 패널에 남아 다음 Tab 이 어디로 갈지 알 수 없다.
   useEffect(() => {
-    if (!manageOpen) return;
+    if (!manageOpen && !open) return;
     const onPointerDown = (e: PointerEvent) => {
-      if (!manageRef.current?.contains(e.target as Node)) setManageOpen(false);
+      if (manageOpen && !manageRef.current?.contains(e.target as Node)) setManageOpen(false);
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      setManageOpen(false);
-      manageBtnRef.current?.focus();
+      if (manageOpen) {
+        setManageOpen(false);
+        manageBtnRef.current?.focus();
+      }
+      if (open) setOpen(false);
     };
     document.addEventListener('pointerdown', onPointerDown);
     document.addEventListener('keydown', onKeyDown);
@@ -151,7 +154,7 @@ export function ConsoleNav({ role, membershipActive = true }: { role: string; me
       document.removeEventListener('pointerdown', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [manageOpen]);
+  }, [manageOpen, open]);
 
   async function logout() {
     await apiPost('/api/auth/logout', {});
@@ -178,8 +181,9 @@ export function ConsoleNav({ role, membershipActive = true }: { role: string; me
         key={m.href}
         href={m.href}
         onClick={closeAll}
-        className={`flex items-center gap-1.5 rounded-xl font-semibold no-underline transition-colors whitespace-nowrap shrink-0 ${shape} ${
-          isActive ? 'bg-blue-50 text-blue-700' : 'text-ink-700 hover:bg-cream-50'
+        aria-current={isActive ? 'page' : undefined}
+        className={`flex items-center gap-1.5 rounded-xl font-semibold no-underline transition-colors hover:no-underline whitespace-nowrap shrink-0 ${shape} ${
+          isActive ? 'bg-blue-50 text-blue-700 hover:text-blue-700' : 'text-ink-700 hover:bg-cream-50 hover:text-ink-900'
         }`}
       >
         <Icon name={m.icon} size={17} />
@@ -188,16 +192,19 @@ export function ConsoleNav({ role, membershipActive = true }: { role: string; me
     );
   };
 
+  const profileActive = active === '/profile';
+
   return (
-    <header className="relative border-b border-ink-200 bg-white">
+    <>
+    <header className="sticky top-0 z-40 border-b border-ink-200 bg-white/95 backdrop-blur-sm">
       {/* 헤더만 본문(1000)보다 넓게 쓴다 — 로고·본문 시작선은 원래도 정확히 맞지 않았다.
           상한 이력: 1400 → 1560(2026-08-28, 메뉴 13개) → 1400(2026-09-04). 관리 드롭다운으로
           상시 메뉴가 8개로 줄어 1560 이 필요 없어졌다. 본문 `wide` 셸과 같은 값이라 넓은 화면에서
           시작선이 맞는다. */}
       <div className="mx-auto flex h-[60px] max-w-[1400px] items-center gap-2 px-3 sm:px-4">
-        <a href="/" className="flex items-center gap-2 no-underline shrink-0 mr-1">
+        <a href="/" className="mr-1 flex shrink-0 items-center gap-2 rounded-xl px-1 py-1 no-underline hover:no-underline">
           <img src="/logo.png" alt="애니멀메이트" className="h-8 w-8 rounded-full" />
-          <strong className="text-[17px] font-bold text-ink-900 hidden sm:inline">애니멀메이트</strong>
+          <strong className="hidden text-[17px] font-bold text-ink-900 sm:inline">애니멀메이트</strong>
         </a>
         {/* 메뉴 줄은 **줄어들 수 있어야** 한다. `shrink-0` 이면 아무리 좁아도 제 너비를 고집해서
             헤더가 화면을 넘고, 그러면 오른쪽 끝의 `로그아웃` 이 잘린 채 페이지에 가로 스크롤이 생긴다
@@ -205,7 +212,7 @@ export function ConsoleNav({ role, membershipActive = true }: { role: string; me
             `overflow-x-auto` 는 원래 이걸 대비해 적혀 있었는데 `shrink-0` 이 함께 있어 한 번도 작동하지
             않았다 — 줄어들 수 있어야 안에서 스크롤된다. */}
         {menus.length > 0 ? (
-          <nav className="hidden min-w-0 gap-0.5 overflow-x-auto md:flex [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <nav aria-label="주 메뉴" className="hidden min-w-0 gap-0.5 overflow-x-auto md:flex [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {menus.map((m) => link(m))}
           </nav>
         ) : null}
@@ -214,12 +221,13 @@ export function ConsoleNav({ role, membershipActive = true }: { role: string; me
         {manage.length > 0 ? (
           <div ref={manageRef} className="relative hidden shrink-0 md:block">
             <button
+              type="button"
               ref={manageBtnRef}
               onClick={() => setManageOpen((v) => !v)}
               aria-expanded={manageOpen}
               aria-controls="console-manage-menu"
               className={`flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-semibold transition-colors lg:px-3 lg:text-sm ${
-                manageActive || manageOpen ? 'bg-blue-50 text-blue-700' : 'text-ink-700 hover:bg-cream-50'
+                manageActive || manageOpen ? 'bg-blue-50 text-blue-700' : 'text-ink-700 hover:bg-cream-50 hover:text-ink-900'
               }`}
             >
               <Icon name="layers" size={17} />
@@ -229,49 +237,70 @@ export function ConsoleNav({ role, membershipActive = true }: { role: string; me
             {manageOpen ? (
               <div
                 id="console-manage-menu"
-                className="absolute left-0 top-full z-50 mt-1 flex w-[180px] flex-col gap-0.5 rounded-2xl border border-ink-200 bg-white p-1.5 shadow-raised"
+                className="absolute left-0 top-full z-50 mt-1.5 flex w-[184px] flex-col gap-0.5 rounded-2xl border border-ink-200 bg-white p-1.5 shadow-raised"
               >
                 {manage.map((m) => link(m, 'panel'))}
               </div>
             ) : null}
           </div>
         ) : null}
-        <span className="flex-1 min-w-[8px]" />
-        <div className="hidden sm:block shrink-0">
+        <span className="min-w-[8px] flex-1" />
+        <div className="hidden shrink-0 sm:block">
           <RoleBadge role={role} />
         </div>
-        <a href="/profile" onClick={closeAll} className="hidden items-center gap-1 px-1.5 py-2 text-[13px] text-ink-500 no-underline hover:text-ink-700 md:flex whitespace-nowrap shrink-0">
+        <a
+          href="/profile"
+          onClick={closeAll}
+          aria-current={profileActive ? 'page' : undefined}
+          className={`hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-[13px] font-semibold no-underline transition-colors hover:no-underline md:flex ${
+            profileActive ? 'bg-blue-50 text-blue-700 hover:text-blue-700' : 'text-ink-500 hover:bg-cream-50 hover:text-ink-900'
+          }`}
+        >
           <Icon name="users" size={16} />
           내 정보
         </a>
-        <button onClick={logout} className="hidden items-center gap-1 px-1.5 py-2 text-[13px] text-ink-500 hover:text-ink-700 md:flex whitespace-nowrap shrink-0">
+        <button
+          type="button"
+          onClick={logout}
+          className="hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-[13px] font-semibold text-ink-500 transition-colors hover:bg-cream-50 hover:text-ink-900 md:flex"
+        >
           <Icon name="logout" size={16} />
           로그아웃
         </button>
         {menus.length > 0 ? (
           <button
+            type="button"
             onClick={() => setOpen((v) => !v)}
             aria-label="메뉴"
             // 아이콘만 있는 토글이라 열림/닫힘이 모양으로만 드러난다 — 보조기기에는 이 속성이 그 정보다.
             aria-expanded={open}
             aria-controls="console-mobile-menu"
-            className="flex h-11 w-11 items-center justify-center text-ink-900 md:hidden"
+            className="flex h-11 w-11 items-center justify-center rounded-xl text-ink-900 transition-colors hover:bg-cream-50 md:hidden"
           >
             <Icon name={open ? 'x' : 'menu'} size={22} />
           </button>
         ) : null}
       </div>
-      {open ? (
+    </header>
+    {/* 모바일 어두운 배경·서랍은 <header> 밖에 둔다. backdrop-blur-sm 이 걸린 헤더 안에서는
+        position: fixed 요소의 기준 상자가 헤더(60px)로 묶여 배경 높이가 0 이 된다. */}
+    {open ? (
+      <>
+        <div
+          aria-hidden="true"
+          onClick={closeAll}
+          className="fixed inset-x-0 bottom-0 top-[60px] z-30 bg-ink-900/30 md:hidden"
+        />
         <div
           id="console-mobile-menu"
-          className="absolute inset-x-0 top-full z-50 flex flex-col gap-0.5 border-b border-ink-200 bg-white p-3 shadow-raised md:hidden"
+          className="fixed inset-x-0 top-[60px] z-40 flex max-h-[calc(100dvh-60px)] flex-col gap-0.5 overflow-y-auto border-b border-ink-200 bg-white p-3 shadow-raised md:hidden"
         >
           {menus.map((m) => link(m, 'drawer'))}
           {/* 서랍에서는 접지 않고 소제목만 붙여 펼쳐 둔다 — 세로로 길어질 뿐이라 접을 이유가 없고,
               서랍 안에 또 여는 단계를 두면 손가락 품만 는다. */}
           {manage.length > 0 ? (
             <>
-              <p className="mt-1.5 border-t border-ink-100 px-3.5 pb-0.5 pt-2.5 text-[12px] font-bold text-ink-400">
+              <p className="mt-1.5 border-t border-ink-100 px-3.5 pb-0.5 pt-2.5 text-[12px] font-bold text-ink-500">
                 관리
               </p>
               {manage.map((m) => link(m, 'drawer'))}
@@ -280,20 +309,25 @@ export function ConsoleNav({ role, membershipActive = true }: { role: string; me
           <a
             href="/profile"
             onClick={closeAll}
-            className="mt-1.5 flex h-[52px] items-center gap-2 border-t border-ink-100 px-3.5 pt-1 text-[15px] font-semibold text-ink-700 no-underline hover:bg-cream-50"
+            aria-current={profileActive ? 'page' : undefined}
+            className={`mt-1.5 flex h-[52px] items-center gap-2 rounded-xl border-t border-ink-100 px-3.5 pt-1 text-[15px] font-semibold no-underline transition-colors hover:no-underline ${
+              profileActive ? 'bg-blue-50 text-blue-700' : 'text-ink-700 hover:bg-cream-50 hover:text-ink-900'
+            }`}
           >
             <Icon name="users" size={18} />
             내 정보
           </a>
           <button
+            type="button"
             onClick={logout}
-            className="flex h-[52px] items-center gap-2 px-3.5 text-[15px] font-semibold text-ink-500"
+            className="flex h-[52px] items-center gap-2 rounded-xl px-3.5 text-[15px] font-semibold text-ink-500 transition-colors hover:bg-cream-50 hover:text-ink-900"
           >
             <Icon name="logout" size={18} />
             로그아웃
           </button>
         </div>
-      ) : null}
-    </header>
+      </>
+    ) : null}
+    </>
   );
 }

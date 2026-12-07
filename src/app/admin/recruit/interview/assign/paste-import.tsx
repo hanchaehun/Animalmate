@@ -21,9 +21,9 @@ import {
 
 /** 판정별 칩 색. 사람이 훑을 때 "고쳐야 할 줄"이 먼저 눈에 들어와야 한다. */
 const TONE: Record<MatchOutcome['kind'], string> = {
-  ok: 'bg-green-100 text-green-800',
+  ok: 'bg-success-100 text-success-700',
   same: 'bg-cream-100 text-ink-500',
-  ambiguous: 'bg-amber-100 text-amber-800',
+  ambiguous: 'bg-amber-100 text-amber-700',
   unknown: 'bg-coral-100 text-coral-700',
 };
 
@@ -133,13 +133,15 @@ export function PasteImportModal({
         <div className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1">
             <span className="text-[11px] font-bold text-ink-500">어느 조의 표인가요?</span>
-            <Select value={panel} onChange={(e) => setPanel(e.target.value)} uiSize="sm" className="w-40">
-              {panelNames.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </Select>
+            <div className="w-44">
+              <Select value={panel} onChange={(e) => setPanel(e.target.value)} uiSize="sm">
+                {panelNames.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </Select>
+            </div>
           </label>
           <p className="text-xs text-ink-500">
             엑셀·구글시트에서 <b>표 전체를 복사</b>해 아래에 붙여넣으세요. 머리글 줄이 있어도
@@ -186,13 +188,13 @@ export function PasteImportModal({
               </Banner>
             )}
 
-            <div className="max-h-[45vh] space-y-2 overflow-y-auto rounded-xl border border-cream-200 p-3">
+            <div className="max-h-[45vh] space-y-2 overflow-y-auto rounded-xl border border-ink-200 p-3">
               {bySlot.length === 0 && (
-                <p className="py-6 text-center text-sm text-ink-400">읽어 낸 이름이 없습니다.</p>
+                <p className="py-6 text-center text-sm text-ink-500">읽어 낸 이름이 없습니다.</p>
               )}
               {bySlot.map(([slotId, outcomes]) => (
                 <div key={slotId} className="flex flex-wrap items-start gap-2">
-                  <span className="w-14 shrink-0 pt-0.5 text-xs font-bold text-ink-700">
+                  <span className="w-14 shrink-0 pt-0.5 font-mono text-xs font-bold tabular-nums text-ink-700">
                     {hmOf.get(slotId) ?? '—'}
                   </span>
                   <div className="flex flex-1 flex-wrap gap-1.5">
@@ -212,10 +214,11 @@ export function PasteImportModal({
             </div>
 
             {summary.unknown > 0 && (
-              <p className="text-[11px] text-ink-500">
-                <Icon name="info" size={12} className="inline" /> 빨간 이름은 서류 합격 명단에 없거나
-                오타입니다. 이 사람들은 배정되지 않으니 표를 고치고 다시 붙여넣거나, 아래 표에서 직접
-                배정해 주세요.
+              <p className="flex items-start gap-1.5 text-xs text-ink-500">
+                <Icon name="info" size={14} className="mt-px shrink-0 text-ink-500" />
+                <span>
+                  빨간 이름은 서류 합격 명단에 없거나 오타입니다. 이 사람들은 배정되지 않으니 표를 고치고 다시 붙여넣거나, 아래 표에서 직접 배정해 주세요.
+                </span>
               </p>
             )}
           </div>
@@ -244,10 +247,10 @@ function OutcomeChip({
         {outcome.name}
         {/* 동명이인은 사람이 고르기 전까지 배정하지 않는다 — 찍어서 넣으면 엉뚱한 사람이 면접을 본다.
             팀과 전화 뒷자리로 구분한다(전체 번호는 화면에 두지 않는다 — PII 최소화). */}
-        <Select
+        <select
           value={picked ?? ''}
           onChange={(e) => onPick(e.target.value)}
-          className="h-5 w-28 border-none bg-white/70 px-1 text-[10px]"
+          className="h-6 w-28 rounded border border-amber-300 bg-white px-1 text-[11px] font-medium text-ink-900 outline-none focus:border-blue-500"
           aria-label={`${outcome.name} 동명이인 선택`}
         >
           <option value="">누구인가요?</option>
@@ -257,7 +260,7 @@ function OutcomeChip({
               {c.phone ? ` ${c.phone.slice(-4)}` : ''}
             </option>
           ))}
-        </Select>
+        </select>
       </span>
     );
   }

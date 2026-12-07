@@ -112,7 +112,7 @@ export function Modal({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/45 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink-900/45 p-4 backdrop-blur-[2px]"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose(); // 배경을 눌렀을 때만 닫는다.
       }}
@@ -123,7 +123,7 @@ export function Modal({
         // `fill` 은 높이를 **고정**한다(92vh). 내용에 맡기면 슬라이드를 넘길 때마다 팝업이
         // 늘었다 줄었다 해서 눈이 '다음' 버튼을 매번 다시 찾는다. `max-h-full` 은 배경 여백(p-4)
         // 까지 더해 화면 밖으로 나가는 것을 막는 안전선이다.
-        className={`flex w-full flex-col overflow-hidden rounded-2xl bg-white shadow-modal outline-none ${
+        className={`flex w-full flex-col overflow-hidden rounded-[20px] bg-white shadow-modal outline-none ${
           fill ? 'h-[92vh] max-h-full' : 'max-h-[85vh]'
         } ${size === '2xl' ? 'max-w-[92rem]' : size === 'xl' ? 'max-w-5xl' : size === 'lg' ? 'max-w-2xl' : 'max-w-lg'}`}
       >
@@ -135,7 +135,7 @@ export function Modal({
               type="button"
               onClick={onClose}
               aria-label="닫기"
-              className="-mr-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink-500 hover:bg-cream-100 hover:text-ink-700"
+              className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink-500 transition-colors hover:bg-cream-100 hover:text-ink-900"
             >
               <Icon name="x" size={18} />
             </button>
@@ -144,7 +144,7 @@ export function Modal({
         <div className={`min-h-0 flex-1 px-5 py-4 ${fill ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'}`}>
           {children}
         </div>
-        <div className="border-t border-ink-100 px-5 py-3">
+        <div className="border-t border-ink-100 bg-cream-25/60 px-5 py-3">
           {footer ?? (
             <SecondaryButton type="button" onClick={onClose} className="w-full">
               닫기

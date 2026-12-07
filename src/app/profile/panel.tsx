@@ -3,7 +3,9 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiPost, errorMessage } from '@/lib/api';
 import { Button, Card, DangerButton, ErrorText, Field, InfoText, Input, SecondaryButton } from '@/components/ui';
+import { Icon } from '@/components/icon';
 import { Modal } from '@/components/modal';
+import { Toast } from '@/components/toast';
 
 // 서버(DELETE /api/me)가 요구하는 확인 문구와 같아야 한다.
 const WITHDRAW_CONFIRM = '탈퇴합니다';
@@ -15,6 +17,7 @@ export function ProfilePanel({ name, email, phone }: { name: string; email: stri
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [toast, setToast] = useState('');
   const [showWithdraw, setShowWithdraw] = useState(false);
   const [confirmText, setConfirmText] = useState('');
   const [withdrawError, setWithdrawError] = useState('');
@@ -30,6 +33,7 @@ export function ProfilePanel({ name, email, phone }: { name: string; email: stri
     setSaved(r.data.phone);
     setValue(r.data.phone);
     setDone(true);
+    setToast('전화번호를 저장했어요.');
   }
 
   async function withdraw() {
@@ -51,9 +55,18 @@ export function ProfilePanel({ name, email, phone }: { name: string; email: stri
     router.refresh();
   }
 
+  const closeWithdraw = () => {
+    setShowWithdraw(false);
+    setConfirmText('');
+    setWithdrawError('');
+  };
+
   return (
-    <div className="mx-auto max-w-md space-y-4">
-      <h1 className="text-[22px] font-bold text-ink-900">내 정보</h1>
+    <div className="mx-auto max-w-md space-y-5">
+      <div>
+        <h1 className="text-[22px] font-bold text-ink-900">내 정보</h1>
+        <InfoText>동아리 활동과 운영 연락에 쓰이는 기본 정보예요.</InfoText>
+      </div>
       <Card className="space-y-4">
         <Field label="이름">
           <Input value={name} disabled readOnly />
@@ -74,40 +87,58 @@ export function ProfilePanel({ name, email, phone }: { name: string; email: stri
           />
         </Field>
         <ErrorText>{error}</ErrorText>
-        {done ? <InfoText>저장했어요.</InfoText> : null}
-        <Button disabled={busy || value.trim() === saved.trim()} onClick={save}>
+        {done ? (
+          <p role="status" className="flex items-center gap-1.5 text-[13px] font-semibold text-success-700">
+            <Icon name="check" size={15} />
+            저장했어요.
+          </p>
+        ) : null}
+        <Button type="button" disabled={busy || value.trim() === saved.trim()} onClick={save}>
           {busy ? '저장 중…' : '전화번호 저장'}
         </Button>
       </Card>
 
       {/* 탈퇴는 되돌릴 수 없으므로 저장 카드와 분리하고, 눌러도 바로 실행되지 않게 한다. */}
-      <Card className="space-y-3 border-coral-100">
+      <Card className="space-y-3 border-coral-300/70 bg-coral-50/20">
         <div>
           <h2 className="text-base font-semibold text-ink-900">동아리 탈퇴</h2>
           <p className="mt-1 text-[13px] leading-relaxed text-ink-500">
             탈퇴하면 이름·이메일·전화번호가 지워지고 계정을 다시 쓸 수 없어요.{' '}
-            <strong className="text-ink-700">되돌릴 수 없습니다.</strong> 잠시 쉬는 거라면 운영진에게 말해 주세요.
+            <strong className="text-ink-700">되돌릴 수 없어요.</strong> 잠시 쉬는 거라면 운영진에게 말해 주세요.
           </p>
         </div>
         <div>
-          <DangerButton onClick={() => setShowWithdraw(true)}>탈퇴하기</DangerButton>
+          <DangerButton type="button" onClick={() => setShowWithdraw(true)}>
+            탈퇴하기
+          </DangerButton>
         </div>
       </Card>
 
       {showWithdraw ? (
         <Modal
           title="정말 탈퇴할까요?"
-          onClose={() => {
-            setShowWithdraw(false);
-            setConfirmText('');
-            setWithdrawError('');
-          }}
+          onClose={closeWithdraw}
+          footer={
+            <div className="flex gap-2">
+              <SecondaryButton type="button" onClick={closeWithdraw} disabled={withdrawing} className="flex-1">
+                돌아가기
+              </SecondaryButton>
+              <DangerButton
+                type="button"
+                disabled={withdrawing || confirmText.trim() !== WITHDRAW_CONFIRM}
+                onClick={withdraw}
+                className="flex-1"
+              >
+                {withdrawing ? '처리 중…' : '탈퇴하기'}
+              </DangerButton>
+            </div>
+          }
         >
           <div className="space-y-4">
             <p className="text-[13px] leading-relaxed text-ink-700">
-              탈퇴하면 <strong>{name}</strong> 님의 이름·이메일·전화번호가 지워지고 즉시 로그아웃됩니다. 되돌릴 수 없어요.
+              탈퇴하면 <strong>{name}</strong> 님의 이름·이메일·전화번호가 지워지고 즉시 로그아웃돼요. 되돌릴 수 없어요.
               <br />
-              (작성했던 공지 예약·양식·문서는 남고, 작성자만 &lsquo;탈퇴한 회원&rsquo;으로 표시됩니다.)
+              (작성했던 공지 예약·양식·문서는 남고, 작성자만 &lsquo;탈퇴한 회원&rsquo;으로 표시돼요.)
             </p>
             <Field label={`계속하려면 "${WITHDRAW_CONFIRM}"를 입력해 주세요`}>
               <Input
@@ -118,23 +149,10 @@ export function ProfilePanel({ name, email, phone }: { name: string; email: stri
               />
             </Field>
             <ErrorText>{withdrawError}</ErrorText>
-            <div className="flex justify-end gap-2">
-              <SecondaryButton
-                onClick={() => {
-                  setShowWithdraw(false);
-                  setConfirmText('');
-                  setWithdrawError('');
-                }}
-              >
-                돌아가기
-              </SecondaryButton>
-              <DangerButton disabled={withdrawing || confirmText.trim() !== WITHDRAW_CONFIRM} onClick={withdraw}>
-                {withdrawing ? '처리 중…' : '탈퇴하기'}
-              </DangerButton>
-            </div>
           </div>
         </Modal>
       ) : null}
+      <Toast text={toast} onDone={() => setToast('')} />
     </div>
   );
 }

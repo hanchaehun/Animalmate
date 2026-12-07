@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from 'react';
 import { Icon } from './icon';
 import { AutoGrowTextarea } from './auto-grow-textarea';
+import { Skeleton } from './ui';
 import { buildNoteKey, ALL_TEAMS } from '@/recruit/note-keys';
 
 interface ScreenNotesProps {
@@ -83,7 +84,7 @@ export function ScreenNotes({ screen, cohortId, team = ALL_TEAMS, title = '운�
   };
 
   return (
-    <section className="mb-6 rounded-2xl border border-amber-100 bg-amber-50/50 shadow-card">
+    <section className="mb-6 rounded-2xl border border-amber-300/70 bg-amber-50/50 shadow-card">
       {/* 헤더 전체가 하나의 버튼 — 예전엔 div 에 onClick 이 있고 버튼은 빈 껍데기라
           키보드로는 펼칠 수 없었다. */}
       <button
@@ -99,11 +100,11 @@ export function ScreenNotes({ screen, cohortId, team = ALL_TEAMS, title = '운�
           </span>
           <span className="text-sm font-bold text-ink-900">{title}</span>
           {/* 어느 팀 메모지를 보고 있는지 접힌 상태에서도 보여야 한다. */}
-          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-700">
             {teamLabel}
           </span>
           {lastSaved && (
-            <span className="text-xs font-medium text-ink-500">
+            <span className="text-xs font-medium tabular-nums text-ink-500">
               최근 저장 {lastSaved.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
             </span>
           )}
@@ -123,7 +124,10 @@ export function ScreenNotes({ screen, cohortId, team = ALL_TEAMS, title = '운�
       <div id={panelId} hidden={!isOpen} className="space-y-3 px-4 pb-4">
         {isOpen &&
           (loading ? (
-            <p className="py-4 text-sm text-ink-500">메모지를 불러오는 중…</p>
+            <div role="status" aria-label="메모지 불러오는 중" className="space-y-2 py-2">
+              <span className="sr-only">메모지를 불러오는 중…</span>
+              <Skeleton className="h-24 w-full rounded-xl" />
+            </div>
           ) : (
             <AutoGrowTextarea
               minRows={4}
@@ -134,14 +138,14 @@ export function ScreenNotes({ screen, cohortId, team = ALL_TEAMS, title = '운�
             />
           ))}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs text-ink-400">
-            {teamLabel} 메모지 · 운영진 전체에게 공유되며, 기수 폐기 시 함께 삭제됩니다.
+          <span className="text-xs text-ink-500">
+            {teamLabel} 메모지 · 운영진 전체에게 공유되며, 기수 폐기 시 함께 삭제돼요.
           </span>
           <button
             type="button"
             disabled={saving || loading}
             onClick={handleSave}
-            className="inline-flex h-control-sm min-h-tap items-center gap-1.5 rounded-xl border border-ink-300 bg-white px-3.5 text-sm font-semibold text-ink-900 transition-colors hover:bg-cream-50 disabled:opacity-50"
+            className="inline-flex h-control-sm min-h-tap items-center gap-1.5 rounded-xl border border-ink-300 bg-white px-3.5 text-sm font-semibold text-ink-900 transition-colors hover:bg-cream-50 active:bg-cream-100 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {saving ? '저장 중…' : '메모 저장'}
           </button>

@@ -12,7 +12,7 @@ const FLASH_STATUS: Record<FlashStatus, { label: string; cls: string }> = {
   pending: { label: '승인 대기', cls: 'bg-amber-50 text-amber-700' },
   open: { label: '모집 중', cls: 'bg-success-100 text-success-700' },
   closed: { label: '신청 마감', cls: 'bg-ink-100 text-ink-700' },
-  canceled: { label: '취소됨', cls: 'bg-coral-50 text-coral-700' },
+  canceled: { label: '취소됨', cls: 'bg-ink-100 text-ink-700' },
   rejected: { label: '거절됨', cls: 'bg-coral-50 text-coral-700' },
 };
 
@@ -27,7 +27,8 @@ export function FlashStatusBadge({ status, window }: { status: FlashStatus; wind
       ? { label: '신청 예정', cls: 'bg-amber-50 text-amber-700' }
       : FLASH_STATUS[status];
   return (
-    <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${s.cls}`}>
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${s.cls}`}>
+      <i className="h-[6px] w-[6px] rounded-full bg-current" />
       {s.label}
     </span>
   );
@@ -36,7 +37,7 @@ export function FlashStatusBadge({ status, window }: { status: FlashStatus; wind
 const SIGNUP_STATUS: Record<FlashSignupStatus, { label: string; cls: string }> = {
   confirmed: { label: '신청 확정', cls: 'bg-blue-100 text-blue-700' },
   waitlisted: { label: '대기 중', cls: 'bg-amber-50 text-amber-700' },
-  canceled: { label: '신청 취소', cls: 'bg-ink-100 text-ink-500' },
+  canceled: { label: '신청 취소', cls: 'bg-ink-100 text-ink-700' },
 };
 
 /** 내 신청 상태 딱지. 대기면 몇 번째인지까지 붙인다 — 그게 대기자가 가장 알고 싶은 값이다. */
@@ -58,7 +59,7 @@ export function MySignupBadge({ status, order }: { status: FlashSignupStatus; or
  */
 export function PlacedTag() {
   return (
-    <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-ink-100 px-2 py-0.5 text-[11px] font-semibold text-ink-500">
+    <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-ink-100 px-2 py-0.5 text-[11px] font-semibold text-ink-700">
       개최자가 넣음
     </span>
   );
@@ -97,7 +98,7 @@ export function SeatSummary({
 }) {
   const full = capacity != null && confirmed >= capacity;
   return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[13px] text-ink-500">
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[13px] tabular-nums text-ink-500">
       <Icon name="users" size={14} />
       <span className={full ? 'font-semibold text-coral-600' : ''}>
         {capacity == null ? `${confirmed}명 신청` : `확정 ${confirmed}/${capacity}`}
@@ -132,9 +133,10 @@ export function remainLabel(ms: number): string {
   const h = Math.floor((total % 86400) / 3600);
   const m = Math.floor((total % 3600) / 60);
   const sec = total % 60;
-  if (d > 0) return `${d}일 ${h}시간`;
-  if (h > 0) return `${h}시간 ${m}분`;
-  return `${m}분 ${String(sec).padStart(2, '0')}초`;
+  if (d > 0) return h > 0 ? `${d}일 ${h}시간` : `${d}일`;
+  if (h > 0) return m > 0 ? `${h}시간 ${m}분` : `${h}시간`;
+  if (m > 0) return `${m}분 ${String(sec).padStart(2, '0')}초`;
+  return `${sec}초`;
 }
 
 /**
@@ -179,12 +181,16 @@ export function SignupCountdown({
   }, [openAt, serverNow]);
 
   return (
-    <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3.5">
+    <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3.5">
       <p className="flex items-center gap-1.5 text-[13px] font-semibold text-amber-700">
         <Icon name="clock" size={15} />
         {kstDateTimeLabel(new Date(openAt))} 부터 신청할 수 있어요
       </p>
-      <p className="mt-1 text-[22px] font-bold tabular-nums text-amber-800" aria-live="off">
+      <p
+        className="mt-1 text-[22px] font-bold tabular-nums text-ink-900"
+        role={left <= 0 ? 'status' : undefined}
+        aria-live={left <= 0 ? 'polite' : 'off'}
+      >
         {left > 0 ? remainLabel(left) : '곧 열려요…'}
       </p>
       <p className="mt-1 text-[13px] text-amber-700">시간이 되면 이 자리에 신청 칸이 저절로 나타나요.</p>

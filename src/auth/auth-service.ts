@@ -141,8 +141,11 @@ export async function requestLogin(db: DB, input: { email: string }, ctx: AuthCt
   // 주소 모양은 가입 여부와 무관한 정보라 먼저 거절해도 열거가 되지 않는다(가입 1단계와 같다).
   if (!isValidEmail(email)) throw new AuthError('invalid_email');
   const user = await getUserByEmail(db, email);
-  if (!user) return; // 계정 열거 방지: 없어도 조용히 성공처럼 반환(코드 미발송)
-  // 쿨다운을 던지면 "가입된 주소만 429" 가 되어 열거가 뚫린다(가입 경로와 같은 이유).
+  // 가입되지 않은 주소는 바로 알린다 — 조용히 "보냈습니다"로 넘기면 오지 않을 코드를 기다리다 막힌다.
+  // 대가로 이 응답만 보고 "이 주소가 회원인가"를 알 수 있으므로(계정 열거), 라우트의 IP 단위 요청 상한
+  // (RULES.loginRequest)이 대입 속도를 묶는다. 탈퇴한 계정은 주소가 지워져 있어 여기서 걸린다.
+  if (!user) throw new AuthError('not_registered', 404);
+  // 60초 안에 다시 누르면 새 코드를 보내지 않고 넘어간다 — 먼저 보낸 코드가 아직 유효하다.
   await sendOtpIgnoringCooldown(db, email, 'login', ctx);
 }
 

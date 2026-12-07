@@ -5,15 +5,16 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { and, eq, like } from 'drizzle-orm';
 import * as schema from '@/db/schema';
 import { users, memberships, auditLogs } from '@/db/schema';
-import { expireInactiveMemberships } from '@/auth/inactivity-expiry';
+import { withdrawInactiveMembers } from '@/auth/inactivity-expiry';
+import { SYSTEM_EMAIL, WITHDRAWN_NAME } from '@/auth/members';
 import { loadActor, LAST_SEEN_TOUCH_INTERVAL_MS } from '@/auth/auth-service';
 import type { Db } from '@/db/types';
 import { TEST_DATABASE_URL } from './db-url';
 
 const suite = describe;
 
-// ⚠ expireInactiveMemberships 는 **범위 인자가 없다** — DB 전체에서 오래 미접속 멤버십을 찾아
-// 강등하고 세션을 끊는다. 그대로 호출하면 다른 테스트 파일이 만들어 둔 멤버십까지 싹 강등시킨다.
+// ⚠ withdrawInactiveMembers 는 **범위 인자가 없다** — DB 전체에서 오래 미접속한 계정을 찾아
+// 탈퇴(개인정보 삭제)시킨다. 그대로 호출하면 다른 테스트 파일이 만들어 둔 계정까지 지워진다.
 // 그래서 **전부 하나의 트랜잭션 안에서 돌리고 마지막에 롤백**한다.
 // (함수 내부의 transaction 은 세이브포인트가 되므로 정상 동작한다.)
 const ROLLBACK = new Error('__rollback__');
@@ -23,8 +24,8 @@ const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000);
 
 // 역할은 전부 staff 로 만든다 — board/sysadmin 을 쓰면 "마지막 권한자 보호"가 개입해서
 // 이 DB 에 실제 권한자가 몇 명이냐에 따라 결과가 달라진다(전역 상태 의존).
-// 그 규칙은 순수 함수 wouldOrphanConsole 의 단위 테스트로 따로 고정한다.
-suite('미접속 자동 만료(expireInactiveMemberships)', () => {
+// 그 규칙은 순수 함수 planInactivityWithdrawal 의 단위 테스트로 따로 고정한다.
+suite('미접속 자동 탈퇴(withdrawInactiveMembers)', () => {
   let sql: ReturnType<typeof postgres>;
   let db: ReturnType<typeof drizzle<typeof schema>>;
 
@@ -37,7 +38,7 @@ suite('미접속 자동 만료(expireInactiveMemberships)', () => {
     await sql?.end({ timeout: 5 });
   });
 
-  it('오래 안 들어온 계정만 강등하고, 세션을 끊고, audit 을 남긴다 (전부 롤백)', async () => {
+  it('오래 안 들어온 계정만 탈퇴시키고(개인정보 삭제), audit 을 남긴다 (전부 롤백)', async () => {
     await expect(
       db.transaction(async (tx) => {
         const scoped = tx as unknown as Db;
@@ -45,20 +46,20 @@ suite('미접속 자동 만료(expireInactiveMemberships)', () => {
         const mk = async (email: string, lastSeenAt: Date | null, createdAt: Date) => {
           const [u] = await tx
             .insert(users)
-            .values({ email, name: email.split('@')[0]!, lastSeenAt, createdAt })
+            .values({ email, name: email.split('@')[0]!, phone: '01000000000', lastSeenAt, createdAt })
             .returning();
           await tx
             .insert(memberships)
             .values({ userId: u!.id, role: 'staff', termStart: '2026-03-01', termEnd: '2027-12-31', status: 'active' });
           return u!.id;
         };
+        const userOf = async (userId: string) => {
+          const [row] = await tx.select().from(users).where(eq(users.id, userId));
+          return row!;
+        };
         const statusOf = async (userId: string) => {
           const [row] = await tx.select({ status: memberships.status }).from(memberships).where(eq(memberships.userId, userId));
           return row?.status;
-        };
-        const versionOf = async (userId: string) => {
-          const [row] = await tx.select({ v: users.sessionVersion }).from(users).where(eq(users.id, userId));
-          return row?.v;
         };
 
         const stale = await mk('inactive-stale@example.invalid', daysAgo(400), daysAgo(800));
@@ -67,41 +68,60 @@ suite('미접속 자동 만료(expireInactiveMemberships)', () => {
         // 한 번도 안 들어온 계정 — 가입 시각으로 판단한다.
         const neverSeenOld = await mk('inactive-never-old@example.invalid', null, daysAgo(400));
         const neverSeenNew = await mk('inactive-never-new@example.invalid', null, daysAgo(30));
+        // 이미 비활성화된(멤버십 expired) 계정도 개인정보는 남아 있다 — 파기 대상이다.
+        const deactivated = await mk('inactive-deactivated@example.invalid', daysAgo(500), daysAgo(800));
+        await tx.update(memberships).set({ status: 'expired' }).where(eq(memberships.userId, deactivated));
 
-        const beforeFresh = await versionOf(fresh);
-        const beforeBoundary = await versionOf(boundary);
+        // 시스템 계정은 사람이 아니다 — 아무리 오래돼도 지우지 않는다. (있으면 날짜만 바꾸고, 없으면 만든다. 롤백된다.)
+        const [system] = await tx
+          .insert(users)
+          .values({ email: SYSTEM_EMAIL, name: 'system', lastSeenAt: null, createdAt: daysAgo(900) })
+          .onConflictDoUpdate({ target: users.email, set: { lastSeenAt: null, createdAt: daysAgo(900) } })
+          .returning();
 
-        const summary = await expireInactiveMemberships(scoped, { now: NOW });
+        const freshBefore = await userOf(fresh);
+        const boundaryBefore = await userOf(boundary);
+
+        const summary = await withdrawInactiveMembers(scoped, { now: NOW, alertEmails: async () => [] });
         expect(summary.limitDays).toBe(365);
-        expect(summary.expired).toBeGreaterThanOrEqual(2);
+        expect(summary.withdrawn).toBeGreaterThanOrEqual(3);
 
-        // 오래 안 들어온 것만 내려간다.
-        expect(await statusOf(stale)).toBe('expired');
-        expect(await statusOf(neverSeenOld)).toBe('expired');
-        // 딱 1년째는 아직 유효 — 경계에서 하루 일찍 뺏지 않는다.
+        // 오래 안 들어온 것만 탈퇴된다 — 이름·이메일·전화가 지워지고 세션이 끊긴다.
+        for (const id of [stale, neverSeenOld, deactivated]) {
+          const u = await userOf(id);
+          expect(u.withdrawnAt).not.toBeNull();
+          expect(u.name).toBe(WITHDRAWN_NAME);
+          expect(u.phone).toBeNull();
+          expect(u.email).toBe(`withdrawn+${id}@animalmate.invalid`);
+          expect(u.sessionVersion).toBeGreaterThan(0);
+          expect(await statusOf(id)).toBe('expired');
+        }
+
+        // 딱 1년째·최근 접속·최근 가입은 그대로다 — 개인정보도 세션도 건드리지 않는다.
+        expect(await userOf(boundary)).toEqual(boundaryBefore);
+        expect(await userOf(fresh)).toEqual(freshBefore);
+        expect((await userOf(neverSeenNew)).withdrawnAt).toBeNull();
         expect(await statusOf(boundary)).toBe('active');
         expect(await statusOf(fresh)).toBe('active');
         expect(await statusOf(neverSeenNew)).toBe('active');
 
-        // 만료된 사람의 세션만 끊는다(전원 로그아웃 사고 방지).
-        expect(await versionOf(stale)).toBeGreaterThan(0);
-        expect(await versionOf(fresh)).toBe(beforeFresh);
-        expect(await versionOf(boundary)).toBe(beforeBoundary);
+        expect((await userOf(system!.id)).withdrawnAt).toBeNull();
 
-        // 누가 왜 만료됐는지 사람 단위로 남는다(규칙 #4).
+        // 누가 왜 탈퇴됐는지 계정 단위로 남는다(규칙 #4). 지운 개인정보는 옮겨 적지 않는다.
         const logs = await tx
-          .select({ action: auditLogs.action, after: auditLogs.afterJson })
+          .select({ action: auditLogs.action, before: auditLogs.beforeJson, after: auditLogs.afterJson })
           .from(auditLogs)
-          .where(and(eq(auditLogs.targetId, stale), like(auditLogs.action, 'membership.expire%')));
+          .where(and(eq(auditLogs.targetId, stale), like(auditLogs.action, 'membership.withdraw_inactive%')));
         expect(logs.length).toBe(1);
         expect(logs[0]!.action).toContain('[high]');
-        expect(logs[0]!.after).toMatchObject({ status: 'expired', reason: 'inactive' });
+        expect(logs[0]!.after).toMatchObject({ withdrawn: true, personalDataErased: true, reason: 'inactive' });
+        expect(JSON.stringify(logs)).not.toContain('inactive-stale');
 
-        // 두 번째 호출은 만료시킬 것이 없다 — 세션을 또 끊지 않는다(멱등).
-        const v = await versionOf(stale);
-        const again = await expireInactiveMemberships(scoped, { now: NOW });
-        expect(again.expired).toBe(0);
-        expect(await versionOf(stale)).toBe(v);
+        // 두 번째 호출은 탈퇴시킬 것이 없다(멱등).
+        const v = (await userOf(stale)).sessionVersion;
+        const again = await withdrawInactiveMembers(scoped, { now: NOW, alertEmails: async () => [] });
+        expect(again.withdrawn).toBe(0);
+        expect((await userOf(stale)).sessionVersion).toBe(v);
 
         throw ROLLBACK; // 여기까지의 모든 변경을 되돌린다
       })
@@ -117,7 +137,7 @@ suite('미접속 자동 만료(expireInactiveMemberships)', () => {
 
   // ⚠ 이 테스트가 **이 기능 전체의 생명줄**이다.
   // loadActor 의 갱신 실패는 일부러 삼킨다(활동 기록 때문에 로그인이 막히면 안 되므로).
-  // 그래서 갱신이 조용히 안 되고 있어도 아무 증상이 없다가, **1년 뒤 전원이 만료된다.**
+  // 그래서 갱신이 조용히 안 되고 있어도 아무 증상이 없다가, **1년 뒤 전원이 탈퇴된다.**
   // 실제로 써지는지를 여기서 못 박는다.
   //
   it('loadActor 가 last_seen_at 을 갱신한다 — 하루 지났을 때만 (전부 롤백)', async () => {

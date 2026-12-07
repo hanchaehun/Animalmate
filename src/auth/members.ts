@@ -16,7 +16,8 @@ import { privilegedAlertRecipients } from '@/auth/operators';
 import { defaultMailer, type Mailer } from '@/auth/mailer';
 import { describeError } from '@/http/error-text';
 
-const SYSTEM_EMAIL = 'system@animalmate.local';
+/** 시스템 행위의 작성자로 쓰는 내부 계정. 사람이 아니라 명단·자동 탈퇴에서 뺀다. */
+export const SYSTEM_EMAIL = 'system@animalmate.local';
 export const ASSIGNABLE_ROLES: Role[] = ['member', 'staff', 'board', 'sysadmin'];
 
 /**
@@ -456,15 +457,36 @@ function withdrawnEmail(userId: string): string {
 }
 
 /**
- * 회원 탈퇴 — **되돌릴 수 없다.** 비활성화(setMemberActive)와의 차이:
- * 비활성화는 접근만 끊고 이름·연락처가 그대로 남아 언제든 되살릴 수 있지만,
- * 탈퇴는 개인정보를 실제로 지우고 계정을 영구 잠근다.
+ * 탈퇴의 실제 처리 — 개인정보 삭제 + 영구 잠금. 되돌릴 수 없다.
  *
- * 하는 일:
+ * 본인·회장단 탈퇴(withdrawMember)와 1년 미접속 자동 탈퇴(inactivity-expiry.ts)가 **같은 함수**를 쓴다.
+ * 둘이 지우는 범위가 갈라지면 방침에 적은 "탈퇴하면 지운다"가 경로에 따라 거짓이 된다.
+ * 잠금·권한 판단·감사 기록·알림은 부르는 쪽이 한다.
+ *
  *  1. 이름·이메일·전화를 지운다(이름은 '탈퇴한 회원', 이메일은 수신 불가 주소로 치환).
  *  2. 모든 멤버십 expired + 팀 배정 해제 → 권한·명단에서 빠진다.
  *  3. session_version + 1 → 열려 있던 모든 기기에서 즉시 로그아웃.
  *  4. withdrawn_at 기록 → loadActor 가 영구 거부.
+ */
+export async function eraseMemberData(tx: Db, userId: string, now: Date = new Date()): Promise<void> {
+  await tx.update(memberships).set({ status: 'expired' }).where(eq(memberships.userId, userId));
+  await tx.delete(teamMembers).where(eq(teamMembers.userId, userId));
+  await tx
+    .update(users)
+    .set({
+      name: WITHDRAWN_NAME,
+      email: withdrawnEmail(userId),
+      phone: null,
+      withdrawnAt: now,
+      sessionVersion: sql`${users.sessionVersion} + 1`,
+    })
+    .where(eq(users.id, userId));
+}
+
+/**
+ * 회원 탈퇴 — **되돌릴 수 없다.** 비활성화(setMemberActive)와의 차이:
+ * 비활성화는 접근만 끊고 이름·연락처가 그대로 남아 언제든 되살릴 수 있지만,
+ * 탈퇴는 개인정보를 실제로 지우고 계정을 영구 잠근다(eraseMemberData).
  *
  * 작성물(예약·양식·문서)은 지우지 않는다. 팀이 쓰던 공지 양식이나 챗봇 문서가 사람 한 명
  * 나갈 때마다 사라지면 다음 학기 운영이 막힌다 — 작성자 표기만 '탈퇴한 회원'이 된다.
@@ -503,18 +525,7 @@ export async function withdrawMember(db: Db, actor: Actor, targetUserId: string)
     });
     if (blocked) throw new MemberError(blocked);
 
-    await tx.update(memberships).set({ status: 'expired' }).where(eq(memberships.userId, targetUserId));
-    await tx.delete(teamMembers).where(eq(teamMembers.userId, targetUserId));
-    await tx
-      .update(users)
-      .set({
-        name: WITHDRAWN_NAME,
-        email: withdrawnEmail(targetUserId),
-        phone: null,
-        withdrawnAt: new Date(),
-        sessionVersion: sql`${users.sessionVersion} + 1`,
-      })
-      .where(eq(users.id, targetUserId));
+    await eraseMemberData(tx, targetUserId);
 
     // 비활성 상태였던 회장단·시스템관리자의 탈퇴도 알린다 — 그래서 만료 포함 역할로 본다.
     const privileged = targetHighestRole != null && isPrivileged(targetHighestRole);

@@ -199,9 +199,11 @@ suite('인증 — 가입코드 + 이메일 OTP', () => {
     expect(verifySession(token, SECRET)!.role).toBe('member');
   });
 
-  it('로그인: 미가입 이메일 → 조용히 반환(메일 미발송, 계정 열거 방지)', async () => {
+  it('로그인: 미가입 이메일 → not_registered(404)로 거절, 메일 미발송', async () => {
     const { mailer, sent } = captureMailer();
-    await requestLogin(db, { email: 'ghost@example.invalid' }, { secret: SECRET, mailer });
+    await expect(
+      requestLogin(db, { email: 'ghost@example.invalid' }, { secret: SECRET, mailer })
+    ).rejects.toMatchObject({ code: 'not_registered', status: 404 });
     expect(sent).toHaveLength(0);
   });
 });

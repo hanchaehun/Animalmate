@@ -112,6 +112,7 @@ export const ACTION_LABEL: Record<string, string> = {
   'membership.set_role': '역할 지정',
   'membership.manage': '회원 정보 관리',
   'membership.expire': '미접속 자동 만료',
+  'membership.withdraw_inactive': '미접속 자동 탈퇴',
 
   'joincode.issue': '가입코드 발급',
   'session.revoke_all': '세션 전부 끊음',

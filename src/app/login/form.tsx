@@ -5,6 +5,7 @@ import { apiPost, errorMessage, waitMessage } from '@/lib/api';
 import { useCooldown } from '@/lib/use-cooldown';
 import { Button, Card, ErrorText, Field, InfoText, Input, SecondaryButton } from '@/components/ui';
 import { CursorDog } from '@/components/cursor-dog';
+import { Modal } from '@/components/modal';
 
 export function LoginForm() {
   const router = useRouter();
@@ -18,6 +19,7 @@ export function LoginForm() {
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [notRegistered, setNotRegistered] = useState(false);
   const cooldown = useCooldown();
 
   async function request() {
@@ -30,9 +32,17 @@ export function LoginForm() {
       cooldown.start(r.data.retryAfter ?? 60);
       return setError(waitMessage(r.data.retryAfter));
     }
+    // 가입되지 않은 주소는 줄 글씨 대신 팝업으로 알린다 — 여기서 할 일(주소 고치기·가입하기)이 갈린다.
+    if (r.data.error === 'not_registered') return setNotRegistered(true);
     if (!r.ok) return setError(errorMessage(r.data.error));
     setStep('code');
     cooldown.start(60);
+  }
+
+  function backToEmail() {
+    setStep('email');
+    setCode('');
+    setError('');
   }
 
   async function verify() {
@@ -151,11 +161,41 @@ export function LoginForm() {
             <SecondaryButton className="w-full" disabled={cooldown.left > 0 || busy} onClick={request}>
               {cooldown.left > 0 ? `코드 재전송 (${cooldown.left}s)` : '코드 재전송'}
             </SecondaryButton>
+            {/* 주소를 잘못 적었으면 코드는 영영 오지 않는다 — 이메일 칸으로 돌아갈 문이 있어야 한다. */}
+            <p className="text-center text-[13px] text-ink-500">
+              <button type="button" onClick={backToEmail} className="underline underline-offset-2 hover:text-ink-700">
+                뒤로
+              </button>
+            </p>
           </>
         )}
       </Card>
       )}
       </main>
+      {notRegistered ? (
+        <Modal
+          title="가입되지 않은 이메일입니다."
+          onClose={() => setNotRegistered(false)}
+          footer={
+            <div className="flex gap-2">
+              <SecondaryButton type="button" className="flex-1" onClick={() => setNotRegistered(false)}>
+                닫기
+              </SecondaryButton>
+              <a
+                href="/signup"
+                className="inline-flex h-control-sm min-h-tap flex-1 items-center justify-center rounded-xl border border-coral-100 bg-coral-50 px-3.5 text-sm font-semibold text-coral-600 no-underline transition-colors hover:bg-coral-100 hover:text-coral-600 hover:no-underline"
+              >
+                회원가입
+              </a>
+            </div>
+          }
+        >
+          <p className="text-[14px] leading-relaxed text-ink-700">
+            <b className="break-all text-ink-900">{email.trim()}</b> 으로 가입한 계정이 없어요. 주소를 다시
+            확인하거나, 처음이라면 회원가입부터 해 주세요.
+          </p>
+        </Modal>
+      ) : null}
     </>
   );
 }

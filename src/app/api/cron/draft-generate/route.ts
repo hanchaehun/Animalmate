@@ -3,7 +3,7 @@
 //
 // 지금 하는 일 6가지:
 //   1. 발행 D-3/D-1 미완성 점검 + 팀장단 알림
-//   2. **1년 넘게 안 들어온** 계정의 멤버십 강등 + 세션 무효화  ← 필수원칙 #2
+//   2. **1년 넘게 안 들어온** 계정 자동 탈퇴(개인정보 삭제 + 영구 잠금)  ← 필수원칙 #2
 //   3. 챗봇이 답하지 못한 질문 주 1회 회장단 리포트(주기 판정은 sendGapReport 안에서)
 //   4. 지난 레이트 리밋 카운터 정리
 //   5. 만료된 지 7일 넘은 이메일 인증 코드 행 정리
@@ -14,7 +14,7 @@
 import { NextResponse } from 'next/server';
 import { isAuthorizedCron } from '@/http/cron-auth';
 import { runReadinessCheck } from '@/publishing/readiness-check';
-import { expireInactiveMemberships } from '@/auth/inactivity-expiry';
+import { withdrawInactiveMembers } from '@/auth/inactivity-expiry';
 import { sendGapReport } from '@/rag/gaps';
 import { defaultMailer } from '@/auth/mailer';
 import { pruneRateLimits } from '@/http/rate-limit';
@@ -44,7 +44,7 @@ export async function POST(req: Request): Promise<Response> {
   };
 
   const readiness = await run('readiness', () => runReadinessCheck(db, { mailer: defaultMailer() }));
-  const inactivityExpiry = await run('inactivityExpiry', () => expireInactiveMemberships(db, { mailer: defaultMailer() }));
+  const inactivityWithdrawal = await run('inactivityWithdrawal', () => withdrawInactiveMembers(db, { mailer: defaultMailer() }));
   const chatbotGaps = await run('chatbotGaps', () => sendGapReport(db, { mailer: defaultMailer() }));
   const pruned = await run('pruneRateLimits', async () => {
     await pruneRateLimits(db);
@@ -58,7 +58,7 @@ export async function POST(req: Request): Promise<Response> {
   return NextResponse.json(
     {
       readiness,
-      inactivityExpiry,
+      inactivityWithdrawal,
       chatbotGaps,
       pruned: pruned ?? false,
       prunedEmailCodes,

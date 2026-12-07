@@ -9,7 +9,7 @@ import { LIMITS, checkLength } from '@/http/input';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-// 로그인 1단계: 이메일 → (계정 있으면) OTP 발송. 계정 열거 방지로 없어도 동일 응답.
+// 로그인 1단계: 이메일 → OTP 발송. 가입되지 않은 주소는 404 not_registered(화면이 팝업으로 알린다).
 export async function POST(req: Request): Promise<Response> {
   try {
     // IP 단위 상한. 이메일별 60초 쿨다운(otp.ts)만으로는 이메일을 바꿔 가며 메일을 퍼붓는 것을 못 막는다.

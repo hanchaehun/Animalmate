@@ -126,11 +126,20 @@ function Hero({ notice }: { notice: Notice | null }) {
             >
               {notice.label} 신입 모집
             </span>
+            <h1 className={`${display} text-balance text-[32px] leading-[1.25] text-ink-900 sm:text-[44px] lg:text-[52px]`}>
+              <span className="lg:block">애니멀메이트에서</span>{' '}
+              <span className="lg:block">신입기수를 모집합니다!</span>
+            </h1>
             <div className="space-y-3">
-              <h1 className={`${display} text-balance text-[32px] leading-[1.25] text-ink-900 sm:text-[44px] lg:text-[52px]`}>
-                <span className="lg:block">애니멀메이트에서</span>{' '}
-                <span className="lg:block">신입기수를 모집합니다!</span>
-              </h1>
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1 lg:justify-start">
+                <ApplyButton isClosed={notice.isClosed} />
+                {/* 크림 바탕·점무늬 위에서는 공용 보조 버튼의 옅은 테두리(ink-200)가 묻힌다 — 테두리를 진하게(ink-400).
+                    `!` 는 공용 클래스의 border 색을 확실히 이기려고. */}
+                <a href="/recruit" className={`${ctaSecondary} !border-ink-400 shadow-card`}>
+                  <Icon name="doc" size={18} />
+                  지원 결과 조회하기
+                </a>
+              </div>
               <JumpLink
                 targetId="notice"
                 className="inline-flex min-h-tap items-center gap-1 text-[14px] font-semibold text-ink-500 underline underline-offset-4 hover:text-ink-900 sm:text-[15px]"
@@ -138,15 +147,6 @@ function Hero({ notice }: { notice: Notice | null }) {
                 모집 공고 보기
                 <Icon name="chevronDown" size={14} />
               </JumpLink>
-            </div>
-            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1 lg:justify-start">
-              <ApplyButton isClosed={notice.isClosed} />
-              {/* 크림 바탕·점무늬 위에서는 공용 보조 버튼의 옅은 테두리(ink-200)가 묻힌다 — 테두리를 진하게(ink-400).
-                  `!` 는 공용 클래스의 border 색을 확실히 이기려고. */}
-              <a href="/recruit" className={`${ctaSecondary} !border-ink-400 shadow-card`}>
-                <Icon name="doc" size={18} />
-                지원 결과 조회하기
-              </a>
             </div>
           </div>
         ) : (

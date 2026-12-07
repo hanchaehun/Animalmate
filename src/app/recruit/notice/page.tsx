@@ -11,7 +11,6 @@ import { FillText } from './fill-text';
 import { JellyStage } from './jelly-stage';
 import { JumpLink } from './jump-link';
 import { Reveal } from './reveal';
-import { ScrollHint } from './scroll-hint';
 
 export const dynamic = 'force-dynamic';
 
@@ -69,7 +68,6 @@ export default async function PublicRecruitNoticePage() {
       <PublicNav wide sticky={false} />
 
       <Hero notice={notice} />
-      <ScrollHint targetId="intro" />
       <Intro />
       <Activities />
       {notice ? (
@@ -116,7 +114,7 @@ function Hero({ notice }: { notice: Notice | null }) {
       <div aria-hidden="true" className="absolute inset-0 -z-20 lg:hidden" style={dots('50% 22%')} />
       <div aria-hidden="true" className="absolute inset-0 -z-20 hidden lg:block" style={dots('72% 42%')} />
 
-      <div className="mx-auto grid max-w-6xl items-center gap-4 px-4 pb-14 pt-6 sm:px-6 sm:pb-20 sm:pt-10 lg:min-h-[calc(100svh-4rem)] lg:grid-cols-[1.1fr_1fr] lg:gap-8 lg:py-16">
+      <div className="mx-auto grid max-w-6xl items-center gap-4 px-4 pb-24 pt-6 sm:px-6 sm:pb-28 sm:pt-10 lg:min-h-[calc(100svh-4rem)] lg:grid-cols-[1.1fr_1fr] lg:gap-8 lg:py-16">
         <JellyStage className="mx-auto aspect-[1.6] w-full max-w-[20rem] sm:max-w-[26rem] lg:order-last lg:max-w-none" />
 
         {notice ? (
@@ -130,23 +128,14 @@ function Hero({ notice }: { notice: Notice | null }) {
               <span className="lg:block">애니멀메이트에서</span>{' '}
               <span className="lg:block">신입기수를 모집합니다!</span>
             </h1>
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1 lg:justify-start">
-                <ApplyButton isClosed={notice.isClosed} />
-                {/* 크림 바탕·점무늬 위에서는 공용 보조 버튼의 옅은 테두리(ink-200)가 묻힌다 — 테두리를 진하게(ink-400).
-                    `!` 는 공용 클래스의 border 색을 확실히 이기려고. */}
-                <a href="/recruit" className={`${ctaSecondary} !border-ink-400 shadow-card`}>
-                  <Icon name="doc" size={18} />
-                  지원 결과 조회하기
-                </a>
-              </div>
-              <JumpLink
-                targetId="notice"
-                className="inline-flex min-h-tap items-center gap-1 text-[14px] font-semibold text-ink-500 underline underline-offset-4 hover:text-ink-900 sm:text-[15px]"
-              >
-                모집 공고 보기
-                <Icon name="chevronDown" size={14} />
-              </JumpLink>
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1 lg:justify-start">
+              <ApplyButton isClosed={notice.isClosed} />
+              {/* 크림 바탕·점무늬 위에서는 공용 보조 버튼의 옅은 테두리(ink-200)가 묻힌다 — 테두리를 진하게(ink-400).
+                  `!` 는 공용 클래스의 border 색을 확실히 이기려고. */}
+              <a href="/recruit" className={`${ctaSecondary} !border-ink-400 shadow-card`}>
+                <Icon name="doc" size={18} />
+                지원 결과 조회하기
+              </a>
             </div>
           </div>
         ) : (
@@ -162,6 +151,34 @@ function Hero({ notice }: { notice: Notice | null }) {
           </div>
         )}
       </div>
+
+      {/* 첫 화면 가운데 아래의 까딱이는 안내. 모집 중이면 모집 안내로, 아니면 소개로 내려간다.
+          화면에 고정하지 않고 히어로 안에 둔다 — 내리면 히어로와 함께 지나가고, 새로고침으로 중간에서
+          열려도 떴다 사라지지 않는다. 움직임 줄이기를 켜면 까딱이지 않는다.
+          까딱임은 안쪽 span 에 건다: 바깥 링크의 가운데 맞춤(-translate-x-1/2)을 애니메이션이 덮어쓰지 않게. */}
+      <JumpLink
+        targetId={notice ? 'notice' : 'intro'}
+        ariaLabel={notice ? undefined : '아래로 스크롤'}
+        className="absolute bottom-4 left-1/2 -translate-x-1/2 px-3 py-2 text-ink-500 no-underline hover:text-ink-900 hover:no-underline sm:bottom-6"
+      >
+        <span className="flex animate-[scroll-hint_1.8s_ease-in-out_infinite] flex-col items-center gap-0.5 motion-reduce:animate-none">
+          {notice ? <span className="whitespace-nowrap text-[12px] font-semibold sm:text-[13px]">모집 공고 보기</span> : null}
+          <svg
+            width={18}
+            height={18}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2.2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 5v13" />
+            <path d="m6 12 6 6 6-6" />
+          </svg>
+        </span>
+      </JumpLink>
     </header>
   );
 }

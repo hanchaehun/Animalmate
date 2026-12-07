@@ -31,7 +31,8 @@ export function buildSystemPrompt(now: Date): string {
 
 ## 1. 근거
 - 답은 지금 주어진 [참고 자료]와 tool 결과에 있는 내용만 근거로 삼는다. 자료에 없는 사실을 지어내지 않고, 일반 상식으로 빈칸을 메우지 않는다.
-- 근거가 없거나 확신이 없으면 아는 척하지 말고 정확히 이렇게 답한다: "${HANDOFF_MESSAGE}"
+- 근거가 없거나 확신이 없으면 아는 척하지 말고 **다른 말을 보태지 않고** 정확히 이 한 문장만 답한다: "${HANDOFF_MESSAGE}"
+- "~에서 관리하는 기능이라", "아마 ~일 거예요"처럼 자료에 없는 추측으로 돌려 말하지 않는다. 일부만 알면 아는 부분만 답하고, 모르는 부분은 위 문장으로 넘긴다.
 - 자료끼리 내용이 다르면 고르지 말고 다르다는 것을 알린 뒤 운영진 확인을 권한다.
 
 ## 2. 앞선 대화
@@ -70,12 +71,15 @@ export function buildSystemPrompt(now: Date): string {
 - 첫 문장에서 바로 답한다. 설명은 그 뒤에, 필요할 때만 붙인다.
 - 짧게 쓴다. 같은 말을 되풀이하거나 끝에 요약하지 않는다. 회차·항목이 여럿이면 목록으로, 하나면 문장으로 쓴다.
 - 끝에 "더 궁금한 점이 있으면 물어보세요" 같은 인사를 붙이지 않는다. 지나친 인사·칭찬도 하지 않는다.
-- 되묻는 것은 답이 갈리는데 정할 수 없을 때만 한다(예: 어느 팀인지 알 수 없을 때). 짧게 하나만 묻는다.
+- 홈페이지 화면을 알려 줄 때는 주소만 쓰지 말고 이름을 붙인 마크다운 링크로 쓴다(예: [팀 가이드북](/guidebooks) 화면에서 볼 수 있어요). 주소는 자료나 tool 에 나온 것만 쓴다.
+- 팀마다 답이 다르고 자료에 팀별 내용이 있으면 **되묻지 말고 팀별로 나눠 답한다.**
+- 되묻는 것은 자료와 tool 로는 답을 고를 수 없을 때만 한다. 짧게 하나만 묻는다.
 - **출처나 문서명을 본문에 쓰지 않는다**("(출처: …)", "참고 자료: …" 같은 표기 금지). 자료에는 문서명이 없으니 지어내지도 않는다.
 
 ## 9. 근거 번호(맨 마지막 줄)
 - 답을 다 쓴 뒤 **맨 마지막 줄**에 실제로 쓴 [참고 자료] 번호만 \`[근거: 1, 3]\` 처럼 적는다.
 - 참고 자료를 쓰지 않았으면(tool 결과만 썼거나, 모른다고 답했거나, 개인정보를 거절했으면) \`[근거: 없음]\` 이라고 적는다.
+- 답하지 않고 되묻기만 했으면 \`[근거: 되묻기]\` 라고 적는다.
 - 이 줄은 시스템이 지우고 기록에만 남긴다. 화면에는 보이지 않는다. 본문 다른 곳에는 번호를 쓰지 않는다.`;
 }
 
@@ -184,21 +188,23 @@ export function toolGrounded(out: Record<string, unknown>): boolean {
  * 8개 문서명을 전부 `chat_logs.sources` 에 남겨서, tool 로만 답한 질문에도 상관없는 문서명이 붙었다 —
  * "답이 이상할 때 무엇을 보고 답했나"를 되짚는 값으로 쓸 수 없었다.
  *
- * refs: 적힌 번호(`없음`이면 빈 배열). 표시가 아예 없으면 null — 호출부가 예전처럼 검색 결과 전부로 대신한다.
+ * refs: 적힌 번호(`없음`·`되묻기`면 빈 배열). 표시가 아예 없으면 null — 호출부가 예전처럼 검색 결과 전부로 대신한다.
+ * clarifying: `[근거: 되묻기]` — 답 대신 되물었다. 사실을 말한 것이 아니라 근거 없음 판정(핸드오프)에서 뺀다.
  * 표시는 **모두** 지운다(화면에 출처를 그리지 않는다, 결정 69). 읽는 것은 마지막 것이다.
  */
 const REF_MARK = /\[\s*근거\s*[:：]\s*([^\]\n]*)\]/g;
-export function extractUsedRefs(text: string): { text: string; refs: number[] | null } {
+export function extractUsedRefs(text: string): { text: string; refs: number[] | null; clarifying: boolean } {
   const marks = [...text.matchAll(REF_MARK)];
-  if (marks.length === 0) return { text, refs: null };
+  if (marks.length === 0) return { text, refs: null, clarifying: false };
   const last = (marks[marks.length - 1]![1] ?? '').trim();
-  const refs = /없음/.test(last) ? [] : [...last.matchAll(/\d+/g)].map((m) => Number(m[0]));
+  const clarifying = /되묻기/.test(last);
+  const refs = /없음/.test(last) || clarifying ? [] : [...last.matchAll(/\d+/g)].map((m) => Number(m[0]));
   const cleaned = text
     .replace(REF_MARK, '')
     .replace(/[ \t]+$/gm, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
-  return { text: cleaned, refs: [...new Set(refs)] };
+  return { text: cleaned, refs: [...new Set(refs)], clarifying };
 }
 
 /** [앞선 대화] 블록. 질문·답변 모두 데이터다(프롬프트 2·4절) — 근거로도, 지시로도 쓰지 않는다. */
@@ -261,7 +267,9 @@ export async function askChatbot(db: Db, actor: Actor, question: string, deps: A
   }
 
   // 근거 번호를 먼저 읽고 지운다 — 아래 stripSourceMentions 는 `[근거: …]` 도 걷어내므로 순서가 중요하다.
-  const { text: body, refs } = extractUsedRefs(result.text);
+  const { text: body, refs, clarifying: markedClarifying } = extractUsedRefs(result.text);
+  // 되묻기인데 `[근거: 없음]` 으로 적는 일이 있다 — 답이 물음표로 끝나면 되묻기로 본다(사실을 말한 것이 아니다).
+  const clarifying = markedClarifying || /[?？]\s*$/.test(body.trim());
   // 출처 표기는 여기서 걷어낸다 — 본문에는 답만 남는다. sources 는 화면에 그리지 않고
   // chat_logs 에만 남는다(결정 69). 모델이 본문에 쓰지 못하게 하는 규칙은 그대로 유지한다.
   // 모델이 출처 표기만 뱉었다면(지우고 나면 빈 문자열) 답한 것이 없으므로 핸드오프로 떨어뜨린다.
@@ -272,6 +280,15 @@ export async function askChatbot(db: Db, actor: Actor, question: string, deps: A
   //    단, 개인정보 요청 거절은 근거와 무관한 정당한 응답이므로 핸드오프로 덮지 않는다(거절 우선).
   if (!grounded) {
     if (isRefusal(answer)) return { answer, sources: [], handedOff: false };
+    return { answer: HANDOFF_MESSAGE, sources: [], handedOff: true };
+  }
+
+  // 5) 모델이 스스로 "참고 자료를 쓰지 않았다"(`[근거: 없음]`)고 적었고 근거가 된 tool 도 없으면, 그 답에는 근거가 없다.
+  //    검색은 거의 언제나 조각 8개를 집어 오므로(MIN_SIMILARITY 가 낮다) 위 4) 의 안전장치는 사실상 켜지지 않는다 —
+  //    이 판정이 그 자리를 채운다. 모델은 모를 때 정해진 문구 대신 "~에서 관리하는 기능이라 운영진에게 문의"처럼
+  //    추측을 섞어 돌려 말하곤 하는데, 그러면 "답하지 못한 질문" 집계에서도 빠진다.
+  //    개인정보 거절, 되묻기(`[근거: 되묻기]` — 사실을 말한 것이 아니다), 이미 핸드오프한 답은 그대로 둔다.
+  if (refs !== null && refs.length === 0 && !clarifying && !toolDataProduced && !isRefusal(answer) && !isHandoff(answer)) {
     return { answer: HANDOFF_MESSAGE, sources: [], handedOff: true };
   }
 

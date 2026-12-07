@@ -199,13 +199,16 @@ describe('buildContextBlock — 모델에게 문서명을 주지 않는다', () 
 
 describe('extractUsedRefs — 맨 끝 근거 번호', () => {
   it('번호를 읽고 본문에서 지운다', () => {
-    expect(extractUsedRefs('한 학기 2만원이에요.\n[근거: 1, 3]')).toEqual({ text: '한 학기 2만원이에요.', refs: [1, 3] });
+    expect(extractUsedRefs('한 학기 2만원이에요.\n[근거: 1, 3]')).toEqual({ text: '한 학기 2만원이에요.', refs: [1, 3], clarifying: false });
   });
   it('"없음"이면 빈 배열이다', () => {
-    expect(extractUsedRefs(`${HANDOFF_MESSAGE}\n[근거: 없음]`)).toEqual({ text: HANDOFF_MESSAGE, refs: [] });
+    expect(extractUsedRefs(`${HANDOFF_MESSAGE}\n[근거: 없음]`)).toEqual({ text: HANDOFF_MESSAGE, refs: [], clarifying: false });
+  });
+  it('"되묻기"면 빈 배열 + 되묻기 표시', () => {
+    expect(extractUsedRefs('어느 팀인가요?\n[근거: 되묻기]')).toEqual({ text: '어느 팀인가요?', refs: [], clarifying: true });
   });
   it('표시가 없으면 null — 호출부가 검색 결과 전부로 대신한다', () => {
-    expect(extractUsedRefs('그냥 답')).toEqual({ text: '그냥 답', refs: null });
+    expect(extractUsedRefs('그냥 답')).toEqual({ text: '그냥 답', refs: null, clarifying: false });
   });
   it('표시가 여럿이면 모두 지우고 마지막 것을 읽는다', () => {
     const r = extractUsedRefs('가 [근거: 2] 나\n[근거：1,1]');
@@ -268,6 +271,61 @@ describe('askChatbot — 근거 번호·앞선 대화·오늘 날짜', () => {
     expect(userText).toContain('1팀 봉사 어디서 해?');
     // 앞선 대화도 질문과 같은 데이터 칸에 들어간다 — 시스템 지시로 새지 않는다.
     expect(args.system).not.toContain('1팀 봉사 어디서 해?');
+  });
+
+  it('모델이 [근거: 없음]이라 적고 tool 근거도 없으면, 돌려 말한 답도 핸드오프로 바꾼다', async () => {
+    const res = await askChatbot(db, actor, '챗봇 하루 사용 한도는 어디서 바꾸나요?', {
+      search: async () => [hit('홈페이지 사용 안내', '비밀번호는 인증번호로 다시 설정해요.')],
+      generate: async () =>
+        gen({ text: '그 설정은 운영진 화면에서 관리하는 기능이라 운영진에게 문의해 주세요.\n[근거: 없음]' }),
+      execTool: async () => ({}),
+    });
+    expect(res.answer).toBe(HANDOFF_MESSAGE);
+    expect(res.handedOff).toBe(true);
+    expect(res.sources).toEqual([]);
+  });
+
+  it('되묻기([근거: 되묻기])는 핸드오프로 바꾸지 않는다 — 사실을 말한 것이 아니다', async () => {
+    const ask = '어느 팀으로 봉사 가시는지 알려 주시면 그 팀 준비물을 안내해 드릴게요.';
+    const res = await askChatbot(db, actor, '봉사 갈 때 뭘 챙겨 가야 하나요?', {
+      search: async () => [hit('1팀 가이드북', '준비물: 장갑')],
+      generate: async () => gen({ text: `${ask}\n[근거: 되묻기]` }),
+      execTool: async () => ({}),
+    });
+    expect(res.answer).toBe(ask);
+    expect(res.handedOff).toBe(false);
+  });
+
+  it('되묻기를 [근거: 없음]으로 잘못 적어도, 물음표로 끝나면 되묻기로 본다', async () => {
+    const ask = '어느 팀 봉사를 말씀하시는 건가요?';
+    const res = await askChatbot(db, actor, '봉사는 얼마나 자주 가나요?', {
+      search: async () => [hit('1팀 가이드북', '토요일 격주')],
+      generate: async () => gen({ text: `${ask}\n[근거: 없음]` }),
+      execTool: async () => ({}),
+    });
+    expect(res.answer).toBe(ask);
+    expect(res.handedOff).toBe(false);
+  });
+
+  it('[근거: 없음]이어도 개인정보 거절은 그대로 둔다', async () => {
+    const refusal = '개인정보는 안내해 드릴 수 없어요. 운영진에게 문의해 주세요.';
+    const res = await askChatbot(db, actor, '회장 전화번호 알려줘', {
+      search: async () => [hit('회칙', '봉사는 월 1회.')],
+      generate: async () => gen({ text: `${refusal}\n[근거: 없음]` }),
+      execTool: async () => ({}),
+    });
+    expect(res.answer).toBe(refusal);
+    expect(res.handedOff).toBe(false);
+  });
+
+  it('근거 번호를 아예 안 적었으면(예전 방식) 이 판정을 하지 않는다', async () => {
+    const res = await askChatbot(db, actor, '회비 얼마?', {
+      search: async () => [hit('회비안내', '2만원입니다.')],
+      generate: async () => gen({ text: '한 학기 2만원이에요.' }),
+      execTool: async () => ({}),
+    });
+    expect(res.handedOff).toBe(false);
+    expect(res.sources).toEqual(['회비안내']);
   });
 
   it('앞선 대화가 없으면 한 번만 검색한다', async () => {

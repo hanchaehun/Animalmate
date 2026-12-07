@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { Icon } from './icon';
 import { CAFE_VOLUNTEER_BOARD, isMobileUserAgent } from '@/boards/cafe-url';
+import { INSTAGRAM_URL } from '@/org/channels';
 
 /**
  * 공개 화면(모집 공고 · ABOUT · CONTACT) 공통 상단 메뉴.
@@ -17,8 +18,6 @@ import { CAFE_VOLUNTEER_BOARD, isMobileUserAgent } from '@/boards/cafe-url';
 
 /** 공개 화면의 첫 문. 로고를 누르면 여기로 돌아온다. */
 export const PUBLIC_HOME = '/recruit/notice';
-
-const INSTAGRAM_URL = 'https://www.instagram.com/animalmate_/';
 
 const PAGE_LINKS = [
   { href: '/about', label: 'ABOUT' },

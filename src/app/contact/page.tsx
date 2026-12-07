@@ -3,6 +3,7 @@ import { db } from '@/db/client';
 import { loadPublicContacts, type ContactGroup } from '@/org/public-contacts';
 import { PublicShell } from '@/components/public-shell';
 import { Icon } from '@/components/icon';
+import { CONTACT_CHANNELS, SNS_HANDLE } from '@/org/channels';
 
 export const metadata: Metadata = {
   title: '연락처 | 애니멀메이트',
@@ -12,14 +13,6 @@ export const metadata: Metadata = {
 // 회장단 명단을 DB 에서 읽으므로 매 요청 새로 그린다 — 임원이 바뀌었는데 캐시된 이름이
 // 남아 있으면 이 화면은 안내가 아니라 오정보다.
 export const dynamic = 'force-dynamic';
-
-const SNS_HANDLE = '@Animalmate_';
-const CHANNELS = [
-  { label: '인스타그램', href: 'https://www.instagram.com/animalmate_/' },
-  // 카카오톡 채널 주소는 검색용 아이디(@Animalmate_)와 다르다 — 짐작하면 404 로 간다.
-  // 이 값은 2026-08-28 사용자가 확인해 준 실제 채널 주소다.
-  { label: '카카오톡 채널', href: 'http://pf.kakao.com/_xlxfbgn' },
-];
 
 export default async function ContactPage() {
   const contacts = await loadPublicContacts(db);
@@ -77,7 +70,7 @@ function ChannelsCard() {
         문의 창구
       </h2>
       <ul className="space-y-2">
-        {CHANNELS.map((c) => (
+        {CONTACT_CHANNELS.map((c) => (
           <li key={c.label}>
             <a
               href={c.href}

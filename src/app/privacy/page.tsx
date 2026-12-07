@@ -1,18 +1,14 @@
 // 개인정보처리방침 — **비로그인 공개**. 가입 화면과 지원서에서 링크한다.
 // 원문은 src/legal/privacy.ts 한 곳에만 둔다(화면과 문서가 어긋나지 않게).
-//
-// 서버 컴포넌트라 CONTACT_EMAIL 을 서버에서 읽는다. 값이 없으면 주소를 지어내지 않고
-// "운영진에게 문의" 문구로만 안내한다.
 
 import type { Metadata } from 'next';
-import { privacySections, contactEmail, PRIVACY_VERSION, type PrivacySection } from '@/legal/privacy';
+import { Icon } from '@/components/icon';
+import { privacySections, PRIVACY_VERSION, type PrivacySection } from '@/legal/privacy';
 
 export const metadata: Metadata = {
   title: '개인정보처리방침 — 애니멀메이트',
   description: '애니멀메이트가 수집하는 개인정보와 이용·보관·파기 기준.',
 };
-
-export const dynamic = 'force-dynamic'; // CONTACT_EMAIL 변경이 재배포 없이 반영되게
 
 /** 원문의 **강조** 표시만 굵게 바꾼다. 우리가 쓴 문자열이라 HTML 주입 경로가 없다. */
 function Rich({ text }: { text: string }) {
@@ -82,12 +78,30 @@ function Section({ section }: { section: PrivacySection }) {
           ))}
         </ul>
       ) : null}
+
+      {section.links ? (
+        <ul className="flex flex-wrap gap-2">
+          {section.links.map((l) => (
+            <li key={l.href}>
+              <a
+                href={l.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-tap items-center gap-1.5 rounded-xl border border-ink-200 px-3.5 py-2 text-[14px] font-semibold text-ink-900 no-underline transition-colors hover:bg-cream-100 hover:text-ink-900 hover:no-underline"
+              >
+                {l.label}
+                <Icon name="external" size={14} className="text-ink-400" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </section>
   );
 }
 
 export default function PrivacyPage() {
-  const sections = privacySections(contactEmail());
+  const sections = privacySections();
 
   return (
     <main className="mx-auto max-w-2xl px-4 py-10 sm:py-14">
